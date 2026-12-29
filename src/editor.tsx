@@ -4,7 +4,7 @@ import { fileKey, tag, placement, type Mon, type Tool, type Box } from './model'
 import { artwork, post } from './sync';
 import { blobOf, cropped } from './media';
 import { tools, icons, Close, Modal } from './ui';
-import { clamp, paint, push, cropChange, type Point } from './painting';
+import { clamp, paint, push, cropChange, cropRange, uniformCrop, type Point } from './painting';
 import './editor.css';
 
 type Snapshot = { pixels: ImageData; crop: Box };
@@ -44,6 +44,20 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
   const [room, resize] = useState({ w: 1, h: 1 });
   const [history, update] = useState([0, 0]);
   const scaleGesture = useRef(false);
+  const trimming = useRef(false);
+  const trimAnchor = useRef<{ base: Box; last: Box } | null>(null);
+  const range = cropRange(crop, size.w, size.h);
+  function changeCrop(value: number) {
+    if (!trimming.current) {
+      record(snapshot());
+      trimming.current = true;
+    }
+    const anchor = trimAnchor.current;
+    const base = anchor?.last === crop ? anchor.base : crop;
+    const last = uniformCrop(base, size.w, size.h, value);
+    trimAnchor.current = { base, last };
+    box(last);
+  }
   const pos = placement(size.w, size.h, crop);
   const scaled = pos.factor < 1;
   const fullFrame = crop.w === size.w && crop.h === size.h;
@@ -337,12 +351,7 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
               {tool === 'Crop' &&
                 !hand &&
                 handles.map((h) => (
-                  <span
-                    className={'handle ' + h}
-                    key={h}
-                    data-handle={h}
-                    style={{ cursor: h + '-resize' }}
-                  />
+                  <span className={'handle ' + h} key={h} data-handle={h} style={{ cursor: h + '-resize' }} />
                 ))}
             </div>
             {tool !== 'Crop' && !hand && (
@@ -384,6 +393,25 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
                     Free
                   </button>
                 </div>
+                <label className="scale-control trim-control">
+                  Uniform crop <b>{range.value}%</b>
+                  <input
+                    type="range"
+                    aria-label="Uniform crop"
+                    aria-valuetext={range.value + '% cropped'}
+                    min={0}
+                    max={range.max}
+                    step={1}
+                    value={range.value}
+                    disabled={loading || saving || !range.max}
+                    onChange={(e) => changeCrop(+e.target.value)}
+                    onPointerDown={() => (trimming.current = false)}
+                    onPointerUp={() => (trimming.current = false)}
+                    onPointerCancel={() => (trimming.current = false)}
+                    onBlur={() => (trimming.current = false)}
+                    onKeyUp={() => (trimming.current = false)}
+                  />
+                </label>
                 <label className="scale-control">
                   Image scale <b>{crop.scale ?? 100}%</b>
                   <input
@@ -407,7 +435,8 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
                   </small>
                   <button
                     className="linkbtn"
-                    disabled={loading}
+                    title="Reset crop"
+                    disabled={loading || saving}
                     onClick={() => {
                       record(snapshot());
                       box({ x: 0, y: 0, ...size });
@@ -465,7 +494,7 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
               : tool === 'Crop'
                 ? scaled && fullFrame
                   ? 'Drag to position the image on the white canvas. Use the corners to crop.'
-                  : 'Drag the handles to crop. Reduce image scale to add white space.'
+                  : 'Crop evenly with the slider or drag the handles. Reduce image scale to add white space.'
                 : tool === 'Brush'
                   ? 'Paint with white to clean up small details.'
                   : 'Drag to gently push pixels in the direction of your stroke.'}

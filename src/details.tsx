@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
-import { ChevronLeft, ChevronRight, MessageSquare, Download, RotateCcw, Check } from 'lucide-react';
+import { ChevronLeft, ChevronRight, MessageSquare, Columns2, Download, RotateCcw, Check } from 'lucide-react';
 import { labels, tag, traits, fields, type Mon, type Note, type Tool } from './model';
 import { Art, download } from './media';
 import { edit, flushName, post } from './sync';
 import { Favorite, Close, Select, icons, tools, Modal } from './ui';
 import Editor from './editor';
+import Compare from './compare/Compare';
 
 export default function Details({
   m,
@@ -21,6 +22,7 @@ export default function Details({
   next?: () => void;
   conflict: React.ReactNode;
 }) {
+  const [comparing, compare] = useState(false);
   const [editor, start] = useState<{ mon: Mon; tool: Tool } | null>(null);
   const [body, setBody] = useState(''),
     [author, setAuthor] = useState(localStorage.getItem('mon-author') || '');
@@ -40,13 +42,13 @@ export default function Details({
   }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (editor || /INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName)) return;
+      if (editor || comparing || /INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName)) return;
       if (e.key === 'ArrowLeft') back?.();
       if (e.key === 'ArrowRight') next?.();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [back, next, editor]);
+  }, [back, next, editor, comparing]);
   return (
     <Modal title={'Edit ' + tag(m.id)} close={close} variant="drawer">
       <div className="bar">
@@ -68,11 +70,7 @@ export default function Details({
       <div className="scroll">
         {conflict}
         <div className="largeart">
-          <button
-            className="view"
-            title="Open full image"
-            onClick={() => start({ mon: m, tool: 'Brush' })}
-          >
+          <button className="view" title="Open full image" onClick={() => start({ mon: m, tool: 'Brush' })}>
             <Art mon={m} detail />
           </button>
           <button
@@ -206,6 +204,12 @@ export default function Details({
         </div>
         <small className="filename">{m.file}</small>
       </div>
+      <div className="compare-footer">
+        <button className="fill" onClick={() => compare(true)} aria-haspopup="dialog">
+          <Columns2 size={18} /> Compare
+        </button>
+      </div>
+      {comparing && <Compare m={m} close={() => compare(false)} />}
       {editor && <Editor mon={editor.mon} initial={editor.tool} close={() => start(null)} />}
     </Modal>
   );

@@ -268,3 +268,9 @@ export function useGallery() {
             : 'Connecting';
   return { list, notes: [...notes.values()].sort((a, b) => b.id - a.id), state, status, conflict };
 }
+
+export async function comparisonFile(path: string) {
+  const res = await fetch(server + '/compare/v1/' + path, { headers: auth });
+  if (!res.ok) throw new Error('Could not load the comparison data.');
+  return res;
+}

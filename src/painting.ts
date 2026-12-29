@@ -119,3 +119,29 @@ export function push(ctx: CanvasRenderingContext2D, a: Point, b: Point, r: numbe
     ctx.putImageData(pixels, l, t);
   }
 }
+
+// Percent removed from each dimension of the largest frame of this aspect.
+// Keep the same anchor for the whole gesture to avoid cumulative pixel drift.
+export function cropRange(b: Box, width: number, height: number) {
+  const fit = Math.min(width / b.w, height / b.h);
+  const min = Math.min(24, width, height);
+  return {
+    value: Math.round(100 * (1 - 1 / fit)),
+    max: Math.floor(100 * (1 - min / (fit * Math.min(b.w, b.h)))),
+  };
+}
+
+export function uniformCrop(b: Box, width: number, height: number, percent: number): Box {
+  const fit = Math.min(width / b.w, height / b.h);
+  const min = Math.min(24, width, height);
+  const ratio = Math.max(min / Math.min(b.w, b.h), fit * (1 - percent / 100));
+  const w = clamp(Math.round(b.w * ratio), min, width);
+  const h = clamp(Math.round(b.h * ratio), min, height);
+  return {
+    ...b,
+    w,
+    h,
+    x: clamp(Math.round(b.x + (b.w - w) / 2), 0, width - w),
+    y: clamp(Math.round(b.y + (b.h - h) / 2), 0, height - h),
+  };
+}

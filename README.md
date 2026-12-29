@@ -5,13 +5,23 @@
 ## Curating
 
 - Click any Mon to edit its name and traits. Fields autosave independently. Stars and notes are shared. The optional display name for notes is self-reported.
-- Use **Crop** to adjust the frame. Reduce **Image scale** to add white space. With the full frame selected, drag the smaller image into position. **View** zoom changes only the editor view.
+- Use **Uniform crop** to trim around the center of the current frame. It keeps the current proportions in Square and Free mode. Use the handles to change the frame or drag it to move the center. Reduce **Image scale** to add white space. With the full frame selected, drag the smaller image into position. **View** zoom changes only the editor view.
 - The white brush has solid and soft edges. Liquify pushes pixels along a drag. Undo and redo work throughout the editing session. **Save image** updates the shared result. **Restore** returns to the original upload.
 - Download exports the current crop as a PNG. Gallery thumbnails use the same crop and scale. Batch uploads are available under **Add mons**.
 
 The header download icon exports all saved images, even when the grid is filtered. Each PNG has a matching record in the ZIP's `json/` directory. For example, `json/Mons-Gen3-001.json` refers to `../Mons-Gen3-001.png`. The record uses the 111k numbering, collection, attribute and property conventions. Assigned Mon names and traits appear as attributes. Empty fields stay empty under `properties.mon`. Private notes, star flags and access links are excluded.
 
 Trait labels come from [Gen 2 on OpenSea](https://opensea.io/collection/super-metal-mons-gen-2/traits), including secondary slots. Duplicate whitespace variants are combined. The header uses the [GAN rock](https://cdn.lil.org/mons/rocks/gan/6.webp) from [mons.link](https://mons.link/). Font licenses are in `public/type/`.
+
+## Compare
+
+At the bottom of the sidebar, **Compare** shows the current image with six visual neighbors, closest first. Open a match to see its original OpenSea item. The reference set contains all 144 [Gen 1](https://opensea.io/collection/supermetalmons) and 777 [Gen 2](https://opensea.io/collection/super-metal-mons-gen-2) items. Only published traits appear. Multiple values in one category are shown in order.
+
+The matcher normalizes white margins and compares the figure's silhouette, shading and palette alongside global and foreground features from [DINOv2 Small](https://huggingface.co/facebook/dinov2-small) ([quantized ONNX](https://huggingface.co/Xenova/dinov2-small/tree/c2bb04a51fab207c420665f1946016107bffc701/onnx)). Scores for each feature are standardized over the whole reference set. Labels and names don't influence ranking. The results are visual suggestions and never change any traits.
+
+The private catalog includes results keyed by immutable saved image versions. For new uploads and edits, the browser loads the reference vectors and visual model on demand, computes the six matches locally and keeps them for the session. If the model is unavailable, Compare indicates it used shape, shading and color. Inference uses ONNX Runtime Web. License files are in `public/licenses/`.
+
+To rebuild with Node 24, use `node scripts/compare.mjs work/compare private/manifest.json private/live-thumbs` with local inputs. The manifest is a gallery snapshot and the thumb folder holds `<id>.webp` for each saved image. Put the pinned `model_quantized.onnx` in `work/compare/dinov2.onnx`. Each OpenSea item in `work/compare/data/` has a preview named by a stable ID and an accompanying `<id>.json` containing `id`, `gen`, `name`, `url`, and `traits`. The builder validates both collection counts and writes `index`, `vectors`, `previews` and `model` to `work/compare/out/`. Store these together under the authenticated R2 prefix `compare/v1/`. Always keep them out of the public repository. Newly added images need no rebuild.
 
 ## Development
 

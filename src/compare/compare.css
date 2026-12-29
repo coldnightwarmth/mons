@@ -1,0 +1,333 @@
+.compare-footer {
+  flex: none;
+  margin-top: auto;
+  padding: 13px 22px calc(15px + env(safe-area-inset-bottom));
+  border-top: 1px solid #dcdce0;
+}
+.compare-footer button {
+  background: var(--ink);
+  color: white;
+}
+.compare-footer button:not(:disabled):hover {
+  background: #39393d;
+}
+dialog.compare {
+  margin: auto;
+  width: min(1250px, 96vw);
+  max-width: 96vw;
+  height: min(876px, 94dvh);
+}
+.compare > .modal-in {
+  height: 100%;
+}
+.compare .bar {
+  gap: 18px;
+}
+.compare .bar small {
+  margin-right: auto;
+}
+.compare-body {
+  display: grid;
+  grid-template-columns: 27% minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+.match-current {
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  border-right: 1px solid #dadadc;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-block: 16px;
+}
+.current-art {
+  width: 100%;
+  aspect-ratio: 1;
+  flex: none;
+}
+.current-info {
+  margin: 0 8% 11%;
+  min-width: 0;
+}
+.match-generation {
+  font:
+    700 0.76rem/1.25 Mono,
+    monospace;
+  letter-spacing: 0.02em;
+  color: #67676d;
+}
+.current-info .match-generation {
+  font-size: 0.95rem;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.current-info .match-generation span {
+  color: #6a6a70;
+  font-size: 0.91rem;
+}
+.current-info h3 {
+  margin-top: 6px;
+  font-size: 1.34rem;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+.match-traits {
+  font-size: 0.81rem;
+  line-height: 1.32;
+  margin: 7px 0 0;
+}
+.match-traits div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 9px;
+  flex-wrap: wrap;
+  padding-block: 1px;
+}
+.match-traits dt {
+  color: #67676e;
+  font-weight: 500;
+}
+.match-traits dd {
+  margin: 0;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.current-info .match-traits {
+  margin-top: 16px;
+  font-size: 0.92rem;
+}
+.current-info .match-traits div {
+  border-top: 1px solid #e5e5e7;
+  padding: 9px 0;
+}
+.match-scroll {
+  padding: 14px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.match-scroll > small {
+  display: block;
+  margin: 0 0 8px;
+}
+.match-grid {
+  padding: 0;
+  margin: 0;
+  display: grid;
+  list-style: none;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  min-height: 100%;
+}
+.match-grid li {
+  border: 1px solid #d7d7db;
+  border-radius: 11px;
+  padding: 12px 14px 14px;
+  position: relative;
+  min-width: 0;
+}
+.match-grid .match-generation {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  z-index: 1;
+  pointer-events: none;
+}
+.match-art {
+  display: grid;
+  place-items: center;
+  height: clamp(128px, calc(47dvh - 195px), 228px);
+  overflow: hidden;
+  margin: -5px -9px 1px;
+  position: relative;
+}
+.match-art img {
+  display: block;
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.match-grid h3 {
+  font-size: 1rem;
+  line-height: 1.15;
+  letter-spacing: -0.022em;
+}
+.match-grid a {
+  text-decoration: none;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.match-grid a svg {
+  position: absolute;
+  right: 12px;
+  top: 11px;
+  color: #75757c;
+}
+.match-grid a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 11px;
+}
+.match-grid a:is(:hover, :focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.match-grid a:is(:hover, :focus-visible)::after {
+  box-shadow: 0 0 0 1px var(--ink);
+}
+.match-art button {
+  z-index: 2;
+}
+.match-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #595960;
+  font-weight: 550;
+}
+@media (max-width: 1040px) {
+  .match-grid {
+    gap: 8px;
+  }
+  .match-scroll {
+    padding: 10px;
+  }
+  .compare-body {
+    grid-template-columns: 25% minmax(0, 1fr);
+  }
+  .match-grid li {
+    padding: 10px;
+  }
+  .match-traits {
+    font-size: 0.76rem;
+  }
+  .current-info .match-traits {
+    font-size: 0.84rem;
+  }
+}
+@media (max-width: 865px) {
+  .match-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .compare-body {
+    grid-template-columns: 30% minmax(0, 1fr);
+  }
+  .match-art {
+    height: 170px;
+  }
+}
+@media (max-width: 670px) {
+  .compare-footer {
+    padding: 10px 16px calc(13px + env(safe-area-inset-bottom));
+  }
+  dialog.compare {
+    border: none;
+    width: 100vw;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    border-radius: 0;
+  }
+  .compare > .modal-in {
+    max-height: none;
+  }
+  .compare .bar {
+    gap: 10px;
+    padding: 9px 12px;
+  }
+  .compare .bar h2 {
+    font-size: 1.08rem;
+    gap: 6px;
+  }
+  .compare .bar small {
+    font-size: 0.73rem;
+  }
+  .compare-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .match-current {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    border: 0;
+    border-bottom: 1px solid #d7d7db;
+    padding: 8px 15px 8px 0;
+    max-height: 32dvh;
+  }
+  .current-art {
+    width: min(37vw, 20dvh);
+  }
+  .current-info {
+    flex: 1;
+    margin: 0;
+    max-height: calc(32dvh - 18px);
+    overflow: auto;
+  }
+  .current-info .match-generation {
+    font-size: 0.82rem;
+  }
+  .current-info h3 {
+    font-size: 1rem;
+    margin-top: 2px;
+  }
+  .current-info .match-traits {
+    font-size: 0.77rem;
+    margin-top: 5px;
+  }
+  .current-info .match-traits div {
+    padding: 1px 0;
+    border: 0;
+  }
+  .match-art {
+    height: clamp(110px, 36vw, 168px);
+    margin-top: 4px;
+  }
+  .match-grid .match-generation {
+    font-size: 0.66rem;
+    top: 9px;
+    left: 10px;
+  }
+  .match-grid a svg {
+    top: 7px;
+    right: 8px;
+  }
+  .match-grid h3 {
+    font-size: 0.91rem;
+  }
+  .match-grid .match-traits div {
+    display: block;
+    padding-top: 3px;
+  }
+  .match-grid dt {
+    font-size: 0.7rem;
+  }
+  .match-grid dd {
+    font-size: 0.8rem;
+  }
+  .match-scroll {
+    padding-bottom: calc(10px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-height: 480px) and (max-width: 670px) {
+  .compare-body {
+    display: block;
+    overflow: auto;
+  }
+  .match-current,
+  .current-info {
+    max-height: none;
+  }
+  .match-current {
+    padding: 10px;
+  }
+  .match-scroll {
+    overflow: visible;
+  }
+}

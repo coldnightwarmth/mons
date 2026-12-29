@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { GET, POST } from './gallery';
 import { image } from './image';
+import { compare } from './compare';
 
 export interface Env {
   DB: D1Database;
@@ -74,6 +75,7 @@ export default {
         });
       let res: Response;
       if (req.method === 'GET' && path === '/image') res = await image(req);
+      else if (path.startsWith('/compare/v1/') && req.method === 'GET') res = await compare(req, env);
       else if (path === '/gallery' && req.method === 'GET') res = await GET(req);
       else if (path === '/gallery' && req.method === 'POST') {
         res = await POST(req);
