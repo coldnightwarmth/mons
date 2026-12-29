@@ -1,0 +1,331 @@
+.editor {
+  width: min(1070px, 95vw);
+  height: min(850px, 94dvh);
+  margin: auto;
+}
+.editor > .modal-in {
+  height: 100%;
+}
+.editor .bar .mono {
+  font-size: 0.91rem;
+}
+.edit-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.canvas-area {
+  flex: 1;
+  position: relative;
+  display: flex;
+  min-height: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  background: white;
+}
+.canvas-area > .spinner {
+  position: absolute;
+}
+.paper {
+  flex-shrink: 0;
+  position: relative;
+  touch-action: none;
+  background: white;
+  box-shadow:
+    0 0 0 1px #26233430,
+    0 3px 10px #25243111;
+  isolation: isolate;
+}
+.paper canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.paper.painting {
+  cursor: none;
+}
+.paper.panning {
+  cursor: grab;
+}
+.paper.panning:active {
+  cursor: grabbing;
+}
+.cropbox {
+  pointer-events: none;
+  position: absolute;
+  box-shadow: 0 0 0 10000px #27213836;
+  outline: 1px solid #211d2a55;
+}
+.cropbox.adjust {
+  cursor: move;
+  pointer-events: auto;
+  outline: 2px solid #7350d7;
+  box-shadow: 0 0 0 10000px #2018346b;
+}
+.cropbox.adjust:before,
+.cropbox.adjust:after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset: 33.333% 0;
+  border-block: 1px solid #736d8580;
+}
+.cropbox.adjust:after {
+  inset: 0 33.333%;
+  border: 0;
+  border-inline: 1px solid #736d8580;
+}
+.handle {
+  width: 28px;
+  height: 28px;
+  transform: translate(-50%, -50%);
+  position: absolute;
+  display: grid;
+  place-items: center;
+  z-index: 1;
+}
+.handle:after {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border: var(--line);
+  background: white;
+  border-radius: 3px;
+}
+.sw,
+.se,
+.s {
+  top: 100%;
+}
+.ne,
+.e,
+.se {
+  left: 100%;
+}
+.nw,
+.sw,
+.w {
+  left: 0;
+}
+.nw,
+.n,
+.ne {
+  top: 0;
+}
+.s,
+.n {
+  left: 50%;
+}
+.e,
+.w {
+  top: 50%;
+}
+.brush-ring {
+  position: absolute;
+  display: none;
+  pointer-events: none;
+  border-radius: 50%;
+  border: 1px solid black;
+  box-shadow:
+    0 0 0 1px white,
+    0 0 0 1px white inset;
+  transform: translate(-50%, -50%);
+}
+.brush-ring:after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  height: 2px;
+  width: 2px;
+  background: #292235;
+  border: 1px solid white;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+.edit-main aside {
+  border-left: var(--line);
+  padding: 18px;
+  width: 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  overflow: auto;
+}
+.editor .tools button {
+  flex-direction: column;
+  gap: 5px;
+  height: 65px;
+  font-size: 0.83rem;
+}
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.settings .segments {
+  box-shadow: none;
+  height: 39px;
+}
+.settings .segments button {
+  flex: 1;
+  font-size: 0.89rem;
+}
+.settings .row {
+  justify-content: space-between;
+}
+.settings label {
+  font-size: 0.925rem;
+  font-weight: 650;
+}
+.settings b {
+  float: right;
+  font-size: 0.86rem;
+  color: #686175;
+}
+.settings input {
+  display: block;
+  width: 100%;
+  accent-color: #222;
+  cursor: pointer;
+  margin: 10px 0 2px;
+}
+.edit-main aside p {
+  font-size: 0.895rem;
+  color: #6c6776;
+}
+.zoom {
+  margin-top: auto;
+  border-top: 1px solid #d5cde6;
+  padding-top: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.zoom button[aria-pressed='true'] {
+  background: var(--violet);
+}
+.editor footer,
+.edit-error {
+  display: flex;
+  justify-content: flex-end;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 14px 20px;
+  border-top: var(--line);
+}
+.edit-error {
+  background: #fff4ca;
+  justify-content: space-between;
+}
+.editor footer strong {
+  margin-right: auto;
+}
+@media (max-width: 735px) {
+  .editor {
+    max-width: none;
+    width: 100vw;
+    height: 100dvh;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+  .editor > .modal-in {
+    max-height: none;
+  }
+  .edit-main {
+    flex-direction: column;
+  }
+  .edit-main aside {
+    border-left: none;
+    border-top: var(--line);
+    width: 100%;
+    padding: 12px 14px;
+    gap: 13px;
+    max-height: 39dvh;
+  }
+  .editor .tools button {
+    height: 36px;
+    flex-direction: row;
+  }
+  .editor .tools {
+    max-width: 420px;
+    width: 100%;
+    margin: auto;
+  }
+  .settings {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    align-items: center;
+  }
+  .settings .row {
+    gap: 0;
+    flex-direction: column;
+  }
+  .settings .linkbtn {
+    height: 25px;
+  }
+  .settings input {
+    margin: 6px 0 1px;
+  }
+  .settings .segments {
+    height: 35px;
+  }
+  .settings .segments button,
+  .settings label,
+  .settings b {
+    font-size: 0.82rem;
+  }
+  .edit-main aside p {
+    display: none;
+  }
+  .zoom {
+    padding: 0;
+    border: 0;
+    justify-content: center;
+    gap: 6px;
+  }
+  .editor footer,
+  .edit-error {
+    gap: 9px;
+    padding: 10px 14px calc(env(safe-area-inset-bottom) + 12px);
+    font-size: 0.86rem;
+  }
+  .editor footer button {
+    padding: 0 10px;
+    font-size: 0.88rem;
+    height: 38px;
+  }
+  .editor .bar {
+    padding: 8px 14px;
+  }
+  .editor .bar h2 {
+    font-size: 1.1rem;
+  }
+}
+
+.cropbox {
+  box-shadow: 0 0 0 10000px #1112;
+}
+.cropbox.adjust {
+  outline-color: #222;
+  box-shadow: 0 0 0 10000px #1113;
+}
+.settings .crop-stats {
+  grid-column: 1/-1;
+}
+@media (max-width: 735px) {
+  .settings .crop-stats {
+    flex-direction: row;
+    justify-content: space-between;
+  }
+  .editor .settings {
+    row-gap: 8px;
+  }
+}

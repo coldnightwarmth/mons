@@ -1,0 +1,28 @@
+{
+  "name": "super-metal-mons",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "api": "wrangler dev --port 8787",
+    "check": "tsc --noEmit",
+    "build": "npm run check && vite build",
+    "deploy:api": "wrangler deploy"
+  },
+  "dependencies": {
+    "@zip.js/zip.js": "^2.31.0",
+    "lucide-react": "1.31.0",
+    "react": "19.2.6",
+    "react-dom": "19.2.6"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "4.20260515.1",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "@vitejs/plugin-react": "6.0.2",
+    "sharp": "0.35.4",
+    "typescript": "5.9.3",
+    "vite": "8.0.13",
+    "wrangler": "4.92.0"
+  }
+}

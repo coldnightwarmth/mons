@@ -1,0 +1,17 @@
+{
+  "name": "super-metal-mons-sync",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-05-15",
+  "workers_dev": true,
+  "preview_urls": false,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "super-metal-mons-gen3",
+      "database_id": "050d6c5a-6ce3-4103-8fd2-f170fc34e70d",
+    },
+  ],
+  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "super-metal-mons-gen3" }],
+  "durable_objects": { "bindings": [{ "name": "LIVE", "class_name": "Live" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Live"] }],
+}
