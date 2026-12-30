@@ -1,4 +1,4 @@
-import { useRef, useEffect, useState, type ReactNode } from 'react';
+import { useRef, useLayoutEffect, useState, type ReactNode } from 'react';
 import {
   Star,
   Check,
@@ -106,7 +106,7 @@ export function Modal({
   variant?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current!;
     el.showModal();
     const prev = document.body.style.overflow;

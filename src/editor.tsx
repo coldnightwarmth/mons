@@ -1,8 +1,9 @@
-import { useEffect, useId, useState, useRef, type PointerEvent as PE } from 'react';
+import { useEffect, useLayoutEffect, useId, useState, useRef, type PointerEvent as PE } from 'react';
 import { Undo2, Redo2, Hand, Check, Minus, Plus, RotateCcw, Download } from 'lucide-react';
 import { fileKey, tag, placement, type Mon, type Tool, type Box } from './model';
 import { artwork, post } from './sync';
-import { blobOf, cropped } from './media';
+import { Art, blobOf, cropped } from './media';
+import { editorImage, prepareEditor } from './editor-images';
 import { tools, icons, Close, Modal } from './ui';
 import { clamp, paint, push, cropChange, cropRange, uniformCrop, type Point } from './painting';
 import { blurStroke, cloneStroke, selectionStroke, type PixelStroke } from './strokes';
@@ -24,9 +25,23 @@ type Gesture = {
   snapshot?: Snapshot;
   stroke?: PixelStroke;
   healMask?: Uint8Array;
+  offset?: Point;
 };
+function createHealWorker() {
+  return new Worker(new URL('./heal.worker.ts', import.meta.url), { type: 'module' });
+}
 const center = { x: 0, y: 0 };
-export default function Editor({ mon, initial, close }: { mon: Mon; initial: Tool; close: () => void }) {
+export default function Editor({
+  mon,
+  initial,
+  preview,
+  close,
+}: {
+  mon: Mon;
+  initial: Tool;
+  preview?: string;
+  close: () => void;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null),
     baseline = useRef<HTMLCanvasElement>(null),
     stage = useRef<HTMLDivElement>(null),
@@ -45,6 +60,8 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
     [blur, setBlur] = useState(48),
     [blurPower, setBlurPower] = useState(72),
     [opacity, setOpacity] = useState(100),
+    [hardness, setHardness] = useState(58),
+    [aligned, setAligned] = useState(false),
     [heal, setHeal] = useState(false),
     [sample, pickSample] = useState<Point | null>(null),
     [healing, setHealing] = useState(false),
@@ -55,12 +72,12 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
     [brush, setBrush] = useState(36),
     [radius, setRadius] = useState(110),
     [strength, power] = useState(58);
-  const [square, lock] = useState(true),
+  const [crop, box] = useState<Box>(() => (mon.crop ? JSON.parse(mon.crop) : { x: 0, y: 0, w: 1, h: 1 }));
+  const [square, lock] = useState(crop.w === crop.h),
     [zoom, magnify] = useState(1),
     [pan, shift] = useState(center),
     [hand, panning] = useState(false);
-  const [size, measure] = useState({ w: 1, h: 1 }),
-    [crop, box] = useState<Box>({ x: 0, y: 0, w: 1, h: 1 });
+  const [size, measure] = useState({ w: crop.w, h: crop.h });
   const [room, resize] = useState({ w: 1, h: 1 });
   const [history, update] = useState([0, 0]);
   const adjusting = useRef<keyof Tone | null>(null);
@@ -108,6 +125,8 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
     box({ ...crop, scale: n, dx: clamp(crop.dx || 0, -mx, mx), dy: clamp(crop.dy || 0, -my, my) });
   }
   const marker = useRef<HTMLSpanElement>(null);
+  const stamp = useRef<HTMLCanvasElement>(null);
+  const alignment = useRef<Point | null>(null);
   const worker = useRef<Worker | null>(null);
   const clone = tool === 'Brush' && mode === 'Clone';
   const blurring = tool === 'Liquify' && distort === 'Blur';
@@ -118,39 +137,54 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
   const scale = Math.max(0.001, Math.min((room.w - 40) / size.w, (room.h - 40) / size.h)) * zoom;
   const context = () => canvas.current!.getContext('2d', { willReadFrequently: true })!;
   useEffect(() => {
+    if (tool !== 'Brush' || !(mode === 'Smart Heal' || (clone && heal)) || worker.current) return;
+    try {
+      const job = (worker.current = createHealWorker());
+      job.onerror = () => {
+        job.terminate();
+        worker.current = null;
+      };
+    } catch {
+      // Retry at stroke end so the user can still switch tools.
+    }
+  }, [tool, mode, clone, heal]);
+  useLayoutEffect(() => {
+    const area = stage.current!;
+    resize({ w: area.clientWidth, h: area.clientHeight });
     const obs = new ResizeObserver(([e]) => {
-      resize({ w: e.contentRect.width, h: e.contentRect.height });
+      const { width: w, height: h } = e.contentRect;
+      resize((old) => (old.w === w && old.h === h ? old : { w, h }));
     });
-    obs.observe(stage.current!);
+    obs.observe(area);
     let active = true;
-    artwork(fileKey(mon))
-      .then((blob) => {
-        if (active && !mon.edit) setOriginal(blob);
-        return createImageBitmap(blob);
-      })
-      .then((img) => {
-        if (!active) {
-          img.close();
-          return;
-        }
-        const c = canvas.current!;
-        c.width = img.width;
-        c.height = img.height;
-        context().drawImage(img, 0, 0);
-        img.close();
-        const b = mon.crop ? JSON.parse(mon.crop) : { x: 0, y: 0, w: c.width, h: c.height };
-        measure({ w: c.width, h: c.height });
-        box(b);
-        lock(b.w === b.h);
-        load(false);
-      })
-      .catch(() => {
+    const entry = editorImage(fileKey(mon));
+    function draw({ image: img, blob }: { image: ImageBitmap; blob: Blob }) {
+      if (!active) return;
+      if (!mon.edit) setOriginal(blob);
+      const c = canvas.current!;
+      c.width = img.width;
+      c.height = img.height;
+      context().drawImage(img, 0, 0);
+      measure({ w: c.width, h: c.height });
+      if (!mon.crop) {
+        box({ x: 0, y: 0, w: c.width, h: c.height });
+        lock(c.width === c.height);
+      }
+      load(false);
+    }
+    async function open() {
+      try {
+        draw(entry.ready ?? (await entry.promise));
+      } catch {
         if (active) setError('Could not open the full image. Close the editor and try again.');
-      });
+      }
+    }
+    void open();
     return () => {
       active = false;
       obs.disconnect();
       worker.current?.terminate();
+      worker.current = null;
     };
   }, [mon]);
   // Comparison is a separate display layer. It shares the live transform
@@ -254,6 +288,8 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
     }
     if (action === 'Brush' && clone && (!sample || e.altKey)) {
+      alignment.current = null;
+      if (marker.current) marker.current.style.transform = '';
       pickSample(p);
       return;
     }
@@ -271,8 +307,13 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
     if (g.snapshot) {
       const src = g.snapshot.pixels;
       if (blurring) g.stroke = blurStroke(src, diameter / 2, blurPower / 100);
-      else if (clone && sample) g.stroke = cloneStroke(src, diameter / 2, sample, p, heal, opacity / 100);
-      else if (mode === 'Smart Heal') {
+      else if (clone && sample) {
+        const offset = alignment.current ?? { x: Math.round(sample.x - p.x), y: Math.round(sample.y - p.y) };
+        if (aligned) alignment.current = offset;
+        g.offset = offset;
+        g.stroke = cloneStroke(src, diameter / 2, offset, heal, opacity / 100, hardness / 100);
+        if (heal) g.healMask = g.stroke.mask;
+      } else if (mode === 'Smart Heal') {
         g.stroke = selectionStroke(src, diameter / 2);
         g.healMask = g.stroke.mask;
       }
@@ -291,6 +332,35 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
       cursor.current.style.left = e.clientX - rect.left + 'px';
       cursor.current.style.top = e.clientY - rect.top + 'px';
     }
+    const offset = g?.offset ?? alignment.current;
+    // Show the source under the pointer before stamping. This overlay
+    // lives outside the artwork so it never enters a snapshot or export.
+    const tip = stamp.current;
+    if (tip && sample) {
+      tip.style.visibility = g || e.altKey ? 'hidden' : 'visible';
+      if (!g && !e.altKey) {
+        const ctx = tip.getContext('2d')!;
+        const x = offset ? p.x + offset.x : sample.x;
+        const y = offset ? p.y + offset.y : sample.y;
+        ctx.clearRect(0, 0, diameter, diameter);
+        ctx.drawImage(
+          canvas.current!,
+          Math.round(x - diameter / 2),
+          Math.round(y - diameter / 2),
+          diameter,
+          diameter,
+          0,
+          0,
+          diameter,
+          diameter,
+        );
+      }
+    }
+    if (marker.current && sample && offset && !hand) {
+      const k = scale * pos.factor;
+      marker.current.style.transform =
+        'translate(' + (p.x + offset.x - sample.x) * k + 'px,' + (p.y + offset.y - sample.y) * k + 'px)';
+    }
     if (!g || g.id !== e.pointerId) return;
     const dx = e.clientX - g.start.x,
       dy = e.clientY - g.start.y;
@@ -303,7 +373,6 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
     if (!dx && !dy && !g.snapshot) return;
     if (!g.snapshot) g.snapshot = snapshot();
     if (g.stroke) {
-      if (marker.current) marker.current.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
       if (p.x !== g.last.x || p.y !== g.last.y) g.stroke.draw(context(), g.last, p);
     } else if (g.action === 'Brush') {
       if (p.x !== g.last.x || p.y !== g.last.y) paint(context(), g.last, p, diameter / 2, mode === 'Soft');
@@ -324,36 +393,40 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
       });
     g.last = p;
   }
-  function finishHeal(s: Snapshot, mask: Uint8Array) {
+  function finishHeal(s: Snapshot, mask: Uint8Array, offset?: Point) {
     setHealing(true);
     setError('');
     function finish(result?: ImageData, message?: string) {
-      worker.current?.terminate();
-      worker.current = null;
+      if (!canvas.current) return;
+      if (!result) {
+        worker.current?.terminate();
+        worker.current = null;
+      } else if (worker.current) {
+        worker.current.onmessage = null;
+        worker.current.onerror = null;
+      }
       context().putImageData(result ?? s.pixels, 0, 0);
       if (result) record(s);
-      else setError(message || 'Smart Heal failed. Try a smaller selection.');
+      else setError(message || 'Heal failed. Try a smaller selection.');
       setHealing(false);
     }
     try {
-      const job = (worker.current = new Worker(new URL('./heal.worker.ts', import.meta.url), {
-        type: 'module',
-      }));
+      const job = (worker.current ??= createHealWorker());
       job.onmessage = (e) => finish(e.data.result, e.data.error);
       job.onerror = () => finish();
-      job.postMessage({ image: s.pixels, mask }, [mask.buffer]);
+      job.postMessage({ image: s.pixels, mask, offset }, [mask.buffer]);
     } catch {
-      finish();
+      finish(undefined, 'Could not start Heal. Reopen the editor and try again.');
     }
   }
   function end(e: PE<HTMLDivElement>) {
     const g = gesture.current;
     if (!g || g.id !== e.pointerId) return;
     gesture.current = null;
-    if (marker.current) marker.current.style.transform = '';
+    if (marker.current && !aligned) marker.current.style.transform = '';
     if (g.snapshot && g.healMask) {
       if (e.type === 'pointercancel') context().putImageData(g.snapshot.pixels, 0, 0);
-      else finishHeal(g.snapshot, g.healMask);
+      else finishHeal(g.snapshot, g.healMask, g.offset);
     } else if (g.snapshot) record(g.snapshot);
     if (e.pointerType === 'touch' && cursor.current) cursor.current.style.display = 'none';
   }
@@ -388,9 +461,11 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
       form.set('id', String(mon.id));
       form.set('prev', mon.edit);
       form.set('crop', JSON.stringify(crop));
-      form.set('file', await blobOf(c), 'edit.png');
+      const file = await blobOf(c);
+      form.set('file', file, 'edit.png');
       form.set('thumb', await blobOf(cropped(c, crop, 560), 'image/webp'), 'thumb.webp');
-      await post(form);
+      const saved = await post(form);
+      if (saved?.edit) prepareEditor(saved.edit, file);
       close();
     } catch (e) {
       setError((e as Error).message);
@@ -436,7 +511,22 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
       </div>
       <div className="edit-main" inert={healing}>
         <div className="canvas-area" ref={stage}>
-          {loading && !error && <span className="spinner" />}
+          {loading && (
+            <div className="editor-preview">
+              {preview ? (
+                <span className="art">
+                  <img src={preview} alt="" />
+                </span>
+              ) : (
+                <Art mon={mon} detail />
+              )}
+            </div>
+          )}
+          {loading && !error && (
+            <span className="retouch-status" role="status">
+              Loading full size…
+            </span>
+          )}
           <div
             className={
               'paper ' +
@@ -526,7 +616,22 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
                 className="brush-ring"
                 ref={cursor}
                 style={{ width: diameter * scale * pos.factor, height: diameter * scale * pos.factor }}
-              />
+              >
+                {clone && sample && (
+                  <canvas
+                    ref={stamp}
+                    aria-hidden="true"
+                    width={diameter}
+                    height={diameter}
+                    style={{
+                      opacity: opacity * 0.007,
+                      filter: previewFilter,
+                      maskImage:
+                        'radial-gradient(circle closest-side, black ' + hardness + '%, transparent 100%)',
+                    }}
+                  />
+                )}
+              </div>
             )}
           </div>
           {(before || healing || previewError) && (
@@ -568,12 +673,12 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
                   <button aria-pressed={square} disabled={loading} onClick={makeSquare}>
                     Square
                   </button>
-                  <button aria-pressed={!square} onClick={() => lock(false)}>
+                  <button aria-pressed={!square} disabled={loading} onClick={() => lock(false)}>
                     Free
                   </button>
                 </div>
                 <label className="scale-control trim-control">
-                  Uniform crop <b>{range.value}%</b>
+                  Uniform crop <b>{loading && mon.crop ? '…' : range.value + '%'}</b>
                   <input
                     type="range"
                     aria-label="Uniform crop"
@@ -609,9 +714,7 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
                   />
                 </label>
                 <div className="row crop-stats">
-                  <small>
-                    {crop.w} × {crop.h} px
-                  </small>
+                  <small>{loading && !mon.crop ? '…' : crop.w + ' × ' + crop.h + ' px'}</small>
                   <button
                     className="linkbtn"
                     title="Reset crop"
@@ -717,6 +820,7 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
                     <button
                       aria-pressed={!sample}
                       onClick={() => {
+                        alignment.current = null;
                         pickSample(null);
                         showBefore(false);
                       }}
@@ -726,6 +830,18 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
                     <label>
                       <input type="checkbox" checked={heal} onChange={(e) => setHeal(e.target.checked)} />
                       Heal
+                    </label>
+                    <label title="Keep the same source offset across strokes">
+                      <input
+                        type="checkbox"
+                        checked={aligned}
+                        onChange={(e) => {
+                          alignment.current = null;
+                          if (marker.current) marker.current.style.transform = '';
+                          setAligned(e.target.checked);
+                        }}
+                      />
+                      Aligned
                     </label>
                     <small>
                       {sample
@@ -772,6 +888,19 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
                       onChange={(e) =>
                         (clone ? setOpacity : blurring ? setBlurPower : power)(+e.target.value)
                       }
+                    />
+                  </label>
+                )}
+                {clone && (
+                  <label>
+                    Hardness <b>{hardness}%</b>
+                    <input
+                      type="range"
+                      aria-label="Hardness"
+                      min={0}
+                      max={100}
+                      value={hardness}
+                      onChange={(e) => setHardness(+e.target.value)}
                     />
                   </label>
                 )}

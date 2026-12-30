@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { ChevronLeft, ChevronRight, MessageSquare, Columns2, Download, RotateCcw, Check } from 'lucide-react';
-import { labels, tag, traits, fields, type Mon, type Note, type Tool } from './model';
+import { fileKey, labels, tag, traits, fields, type Mon, type Note, type Tool } from './model';
+import { prepareEditor } from './editor-images';
 import { Art, download } from './media';
 import { edit, flushName, post } from './sync';
 import { Curate, Close, Select, icons, tools, Modal } from './ui';
@@ -23,7 +24,15 @@ export default function Details({
   conflict: React.ReactNode;
 }) {
   const [comparing, compare] = useState(false);
-  const [editor, start] = useState<{ mon: Mon; tool: Tool } | null>(null);
+  const view = useRef<HTMLButtonElement>(null);
+  const [editor, start] = useState<{ mon: Mon; tool: Tool; preview?: string } | null>(null);
+  const fullKey = fileKey(m);
+  useEffect(() => {
+    if (!editor) prepareEditor(fullKey);
+  }, [fullKey, editor]);
+  function openEditor(tool: Tool) {
+    start({ mon: m, tool, preview: view.current?.querySelector('img')?.currentSrc });
+  }
   const [body, setBody] = useState(''),
     [author, setAuthor] = useState(localStorage.getItem('mon-author') || '');
   const [error, setError] = useState(''),
@@ -70,8 +79,8 @@ export default function Details({
       <div className="scroll">
         {conflict}
         <div className="largeart">
-          <button className="view" title="Open full image" onClick={() => start({ mon: m, tool: 'Brush' })}>
-            <Art mon={m} detail />
+          <button className="view" ref={view} title="Edit crop" onClick={() => openEditor('Crop')}>
+            <Art key={fullKey} mon={m} detail />
           </button>
           <button
             className="flat dl"
@@ -114,7 +123,7 @@ export default function Details({
           {tools.map((t) => {
             const Icon = icons[t];
             return (
-              <button key={t} onClick={() => start({ mon: m, tool: t })}>
+              <button key={t} onClick={() => openEditor(t)}>
                 <Icon size={17} />
                 {t}
               </button>
@@ -232,7 +241,9 @@ export default function Details({
         </button>
       </div>
       {comparing && <Compare m={m} close={() => compare(false)} />}
-      {editor && <Editor mon={editor.mon} initial={editor.tool} close={() => start(null)} />}
+      {editor && (
+        <Editor mon={editor.mon} initial={editor.tool} preview={editor.preview} close={() => start(null)} />
+      )}
     </Modal>
   );
 }

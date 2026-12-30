@@ -3,6 +3,9 @@
   height: min(850px, 94dvh);
   margin: auto;
 }
+dialog.editor[open] {
+  animation: none;
+}
 .editor > .modal-in {
   height: 100%;
 }
@@ -26,8 +29,10 @@
   user-select: none;
   background: white;
 }
-.canvas-area > .spinner {
+.editor-preview {
   position: absolute;
+  inset: 20px;
+  pointer-events: none;
 }
 .paper {
   flex-shrink: 0;
@@ -474,20 +479,21 @@
 }
 .clone-controls {
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 10px;
+  grid-template-columns: auto auto 1fr;
+  gap: 8px;
 }
 .clone-controls button {
   font-size: 0.86rem;
   height: 35px;
-  padding: 0 12px;
+  padding: 0 8px;
   box-shadow: none;
 }
-.clone-controls label {
+.settings .clone-controls label {
+  font-size: 0.83rem;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 4px;
   cursor: pointer;
 }
 .clone-controls input[type='checkbox'] {
@@ -553,7 +559,7 @@
     gap: 12px;
   }
   .clone-controls small {
-    grid-column: auto;
+    grid-column: 1/-1;
     font-size: 0.73rem;
     line-height: 1.2;
   }
@@ -574,7 +580,22 @@
     grid-column: 1/-1;
   }
   .editor .settings:has(.clone-controls) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 10px;
     row-gap: 6px;
+  }
+  .editor .settings:has(.clone-controls) > label {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: space-between;
+    font-size: 0.77rem;
+  }
+  .editor .settings:has(.clone-controls) > label b {
+    font-size: 0.74rem;
+  }
+  .editor .settings:has(.clone-controls) input[type='range'] {
+    min-width: 0;
+    grid-column: 1/-1;
   }
 }
 @media (max-width: 390px) {

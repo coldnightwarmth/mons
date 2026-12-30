@@ -113,8 +113,8 @@ export function blurStroke(src: ImageData, radius: number, strength: number) {
   });
 }
 
-// Match lighting from the surrounding ring instead of sampling the damage
-// under the tip. Interpolate between nearby measurements on long strokes.
+// Fast preview while painting. On release the worker fits the lighting to
+// the actual outline of the completed stroke.
 function lighting(src: ImageData, dx: number, dy: number, r: number) {
   const step = Math.max(3, Math.round(r * 0.55));
   const cache = new Map<number, number[]>();
@@ -162,26 +162,31 @@ function lighting(src: ImageData, dx: number, dy: number, r: number) {
 export function cloneStroke(
   src: ImageData,
   radius: number,
-  from: Point,
-  to: Point,
+  offset: Point,
   heal: boolean,
   opacity: number,
+  hardness: number,
 ) {
-  const dx = Math.round(from.x - to.x),
-    dy = Math.round(from.y - to.y);
+  const { x: dx, y: dy } = offset;
   const correction = heal ? lighting(src, dx, dy, radius) : null;
-  return stroke(src, radius, opacity, (x, y, index, out, dest, mix) => {
-    if (x + dx < 0 || y + dy < 0 || x + dx >= src.width || y + dy >= src.height) return;
-    const sample = 4 * (index + dy * src.width + dx);
-    const added = src.data[sample + 3] * mix;
-    const keep = src.data[index * 4 + 3] * (1 - added / 255),
-      alpha = added + keep;
-    for (let c = 0; c < 3; c++) {
-      const value = clamp(src.data[sample + c] + (correction?.(x, y, c) ?? 0), 0, 255);
-      out[dest + c] = alpha ? (value * added + src.data[index * 4 + c] * keep) / alpha : 0;
-    }
-    out[dest + 3] = alpha;
-  });
+  return stroke(
+    src,
+    radius,
+    opacity,
+    (x, y, index, out, dest, mix) => {
+      if (x + dx < 0 || y + dy < 0 || x + dx >= src.width || y + dy >= src.height) return;
+      const sample = 4 * (index + dy * src.width + dx);
+      const added = src.data[sample + 3] * mix;
+      const keep = src.data[index * 4 + 3] * (1 - added / 255),
+        alpha = added + keep;
+      for (let c = 0; c < 3; c++) {
+        const value = clamp(src.data[sample + c] + (correction?.(x, y, c) ?? 0), 0, 255);
+        out[dest + c] = alpha ? (value * added + src.data[index * 4 + c] * keep) / alpha : 0;
+      }
+      out[dest + 3] = alpha;
+    },
+    Math.max(1, radius * (1 - hardness)),
+  );
 }
 
 // Show the selection while the pointer is down. The repair only receives
