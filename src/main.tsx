@@ -23,15 +23,28 @@ import { Brand, Share, Add, Curate, Select } from './ui';
 import { Art } from './media';
 import Details from './details';
 import DownloadAll from './download-all';
-import { traits, fields, labels, tag, traitValue, hasBackground, type Trait, type Mon } from './model';
+import {
+  traits,
+  fields,
+  traitFields,
+  labels,
+  tag,
+  traitValue,
+  matchesTrait,
+  hasBackground,
+  type Trait,
+  type Mon,
+} from './model';
 import { hasInvite, inviteKey, useGallery } from './sync';
 import './style.css';
 
 type Sort = 'id' | 'name' | Trait | 'rev' | 'random';
-const options: Sort[] = ['id', 'name', ...fields, 'rev', 'random'];
+const options: Sort[] = ['id', 'name', ...traitFields, 'rev', 'random'];
 const defaults = {
   type: '',
   material: '',
+  type2: '',
+  material2: '',
   personality: '',
   brilliance: '',
   name: '',
@@ -143,9 +156,7 @@ function Gallery() {
         (!filters.status || (filters.status === 'Disabled') === !!m.disabled) &&
         (!filters.kind || (filters.kind === 'Landscape') === !!m.landscape) &&
         (!filters.background || (!m.landscape && (filters.background === 'True') === hasBackground(m))) &&
-        fields.every(
-          (f) => !filters[f] || (!m.landscape && (filters[f] === '-' ? !m[f] : filters[f] === m[f])),
-        ) &&
+        traitFields.every((f) => matchesTrait(m, f, filters[f])) &&
         (!filters.name || (filters.name === 'Named') === !!m.name.trim()) &&
         (!filters.image || (filters.image === 'Edited') === !!m.edit),
     )
@@ -304,7 +315,7 @@ function Gallery() {
                     </div>
                   )}
                   {filters.kind !== 'Landscape' &&
-                    fields.map((f) => (
+                    traitFields.map((f) => (
                       <Select
                         key={f}
                         title={labels[f]}
@@ -499,7 +510,7 @@ function Gallery() {
                   ) : (
                     fields.map((f) => (
                       <span data-title={labels[f]} key={f}>
-                        {m[f] || '—'}
+                        {traitValue(m, f) || '—'}
                       </span>
                     ))
                   )}

@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 
 import { isTone } from '../src/tone';
-import { traits, type Mon, type Note, type Trait } from '../src/model';
+import { traits, otherSlot, type Mon, type Note, type Trait } from '../src/model';
 
 const reply = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { 'Cache-Control': 'private,no-store' } });
@@ -28,6 +28,8 @@ export async function GET(req: Request) {
 
 async function save(id: number, key: string, value: string | number, prev: string | number, crop = '') {
   // Compare just the edited field. Changes to another trait can merge safely.
+  // Also guard against two editors choosing the same value in opposite slots.
+  const otherKey = value ? otherSlot[key as Trait] : undefined;
   const sql =
     'UPDATE mons SET rev=' +
     nextRev +
@@ -37,13 +39,17 @@ async function save(id: number, key: string, value: string | number, prev: strin
     (key === 'edit' ? ',crop=?' : '') +
     ' WHERE id=? AND ' +
     key +
-    '=? RETURNING *';
+    '=?' +
+    (otherKey ? ' AND ' + otherKey + '<>?' : '') +
+    ' RETURNING *';
   const mon = await env.DB.prepare(sql)
-    .bind(value, ...(key === 'edit' ? [crop] : []), id, prev)
+    .bind(value, ...(key === 'edit' ? [crop] : []), id, prev, ...(otherKey ? [value] : []))
     .first<Mon>();
   if (mon) return reply({ mon });
   const other = await env.DB.prepare('SELECT * FROM mons WHERE id=?').bind(id).first<Mon>();
   if (other && other[key as keyof Mon] === value) return reply({ mon: other });
+  if (other && otherKey && other[otherKey] === value)
+    return reply({ mon: other, error: 'That value is already selected in the other slot.' }, 409);
   return reply(
     { mon: other, error: 'Another editor changed this ' + (key === 'edit' ? 'image' : 'field') + '.' },
     409,

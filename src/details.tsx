@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { ChevronLeft, ChevronRight, MessageSquare, Columns2, Download, RotateCcw, Check } from 'lucide-react';
-import { fileKey, labels, tag, traits, fields, type Mon, type Note, type Tool } from './model';
+import { fileKey, labels, tag, traitOptions, traitFields, type Mon, type Note, type Tool } from './model';
 import { prepareEditor } from './editor-images';
 import { Art, download } from './media';
 import { edit, flushName, post } from './sync';
@@ -146,13 +146,13 @@ export default function Details({
             />
           </label>
           {!m.landscape &&
-            fields.map((f) => (
+            traitFields.map((f) => (
               <Select
                 key={f}
                 title={labels[f]}
-                value={m[f]}
-                options={traits[f]}
-                prompt="Select…"
+                value={m[f] || ''}
+                options={traitOptions(m, f)}
+                prompt={f === 'type2' || f === 'material2' ? 'None' : 'Select…'}
                 onChange={(v) => edit(m, f, v)}
               />
             ))}

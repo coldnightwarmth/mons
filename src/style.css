@@ -477,6 +477,10 @@ hr {
   text-align: left;
   font-weight: 500;
 }
+.tr [data-title] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .tr .identity {
   display: flex;
   align-items: center;
@@ -1085,9 +1089,13 @@ textarea {
   }
   .scroll {
     padding-inline: 16px;
+    gap: 16px;
   }
-  .data {
-    gap: 12px 10px;
+  .drawer .data {
+    gap: 9px 10px;
+  }
+  .drawer .data .field {
+    gap: 4px;
   }
   .gate form {
     padding: 23px;

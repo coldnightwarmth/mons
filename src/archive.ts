@@ -1,5 +1,5 @@
 import { BlobReader, BlobWriter, TextReader, ZipWriter } from '@zip.js/zip.js';
-import { fields, labels, fileKey, hasBackground, tag, type Mon, type Box } from './model';
+import { traitFields, labels, fileKey, hasBackground, tag, type Mon, type Box } from './model';
 import { artwork, snapshot } from './sync';
 import { blobOf, cropped } from './media';
 
@@ -8,8 +8,8 @@ function metadata(m: Mon, filename: string, width: number, height: number, creat
   const attributes = [
     { trait_type: 'collection block', value: 'Super Metal Mons!!' },
     { trait_type: 'collection style', value: 'Gen 3' },
-    ...['name' as const, ...(m.landscape ? [] : fields)]
-      .filter((k) => m[k].trim())
+    ...['name' as const, ...(m.landscape ? [] : traitFields)]
+      .filter((k) => m[k]?.trim())
       .map((k) => ({ trait_type: labels[k], value: m[k] })),
     ...(hasBackground(m) ? [{ trait_type: labels.background, value: 'True' }] : []),
   ];
@@ -31,7 +31,9 @@ function metadata(m: Mon, filename: string, width: number, height: number, creat
         : {
             name: m.name,
             type: m.type,
+            ...(m.type2 ? { type2: m.type2 } : {}),
             material: m.material,
+            ...(m.material2 ? { material2: m.material2 } : {}),
             personality: m.personality,
             'GAN Brilliance': m.brilliance,
             ...(hasBackground(m) ? { Background: 'True' } : {}),

@@ -5,6 +5,7 @@
 ## Curating
 
 - Click any Mon to edit its name and traits. Fields autosave independently. Stars and notes are shared. The optional display name for notes is self-reported.
+- Use **Type 2** and **Material 2** for a second trait in either category. Choose **None** to clear one. The **Type** and **Material** filters match either slot. Use the numbered filters and sort options to target the second slot. List view and Compare show paired values together. The ZIP includes filled second slots as **Type 2** and **Material 2** attributes and as `type2` and `material2` in `properties.mon`.
 - On desktop, hover over a tile or focus it with the keyboard to reveal its name, ID and controls. These stay visible on touchscreens. Tap the bomb beside the star to disable a piece or enable it again. Disabled pieces turn gray in the gallery and stay editable. **Filters → Status** selects Enabled or Disabled pieces. The bomb is from [mons.link](https://mons.link/).
 - Use **Uniform crop** to trim around the center of the current frame. It keeps the current proportions in Square and Free mode. Drag anywhere inside the frame to move the artwork, including at 100% scale. Exposed areas stay white in previews and downloads. Drag the frame outline or hold Shift while dragging to move the crop itself. The handles resize it. Reduce **Image scale** to add more white space. **View** zoom changes only the editor view.
 - Click the sidebar image to open **Crop** or choose a specific tool. Selecting a Mon starts loading the full image. If you open the editor before it’s ready, the saved preview stays visible until the full resolution is available.
@@ -36,7 +37,7 @@ To rebuild with Node 24, use `node scripts/compare.mjs work/compare private/mani
 
 Use Node 24 and run `npm ci`. Create a local-only `.dev.vars` with `LOCAL=true` and `INVITE` set to a new 32-byte random base64url value. Initialize the local database once with `npx wrangler d1 execute DB --local --file worker/schema.sql`. Run `npm run api` and `npm run dev` in separate terminals. Open the local Vite URL under `/mons/` and paste the local invite value.
 
-If upgrading an existing gallery that lacks the two flags, apply `worker/migrations/0001_piece_flags.sql` to D1 once before deploying. Apply `worker/migrations/0002_disabled.sql` once to add the disabled flag. Fresh installations already have all three columns in `worker/schema.sql`.
+For existing galleries, apply missing D1 migrations from `worker/migrations/` once each in order before deploying. The first migration adds piece flags, the second adds the disabled flag, and `0003_secondary_traits.sql` adds the optional second type and material. Fresh installations already have these columns in `worker/schema.sql`.
 
 Run `npm run build` for a type check and production bundle. GitHub Pages serves `docs/` on main. Commit the rebuilt directory with frontend changes. The Worker deploys separately via `npm run deploy:api`. The live Worker secret is set with `npx wrangler secret put INVITE`. Rotating it revokes the previous shared link. Never set the production credential in a Vite variable.
 

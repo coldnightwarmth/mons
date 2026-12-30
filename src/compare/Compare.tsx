@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowUpRight, Columns2 } from 'lucide-react';
-import { fields, fileKey, hasBackground, labels, tag, type Mon } from '../model';
+import { fields, fileKey, hasBackground, labels, tag, traitValue, type Mon } from '../model';
 import { Art } from '../media';
 import { Close, Modal } from '../ui';
 import { preview, search, type Reference } from './search';
@@ -147,7 +147,7 @@ export default function Compare({ m, close }: { m: Mon; close: () => void }) {
             {!m.landscape && (
               <Traits
                 traits={{
-                  ...Object.fromEntries(fields.map((f) => [labels[f], m[f] || '—'])),
+                  ...Object.fromEntries(fields.map((f) => [labels[f], traitValue(m, f) || '—'])),
                   ...(hasBackground(m) ? { Background: 'True' } : {}),
                 }}
               />

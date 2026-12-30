@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fields, hasBackground, placement, traitValue } from '../src/model.ts';
+import {
+  fields,
+  traitFields,
+  hasBackground,
+  placement,
+  traitValue,
+  traitOptions,
+  matchesTrait,
+} from '../src/model.ts';
 import { uniformCrop } from '../src/painting.ts';
 
 test('Landscape hides all Mon traits without losing the prior settings', () => {
@@ -34,4 +42,34 @@ test('Offsets are independent of the frame, including full-scale and wide images
     width: 576,
     height: 384,
   });
+});
+
+test('Optional slots use the same choices, exclude duplicates and match both general and specific filters', () => {
+  const mon = { landscape: 0, type: 'Mystic', type2: 'Angel', material: 'Ice', material2: 'Super metal' };
+  for (const [key, second] of [
+    ['type', 'type2'],
+    ['material', 'material2'],
+  ]) {
+    assert.equal(traitValue(mon, key), mon[key] + ' · ' + mon[second]);
+    assert.equal(traitValue(mon, second), mon[second]);
+    assert(matchesTrait(mon, key, mon[second]));
+    assert(matchesTrait(mon, key, mon[key]));
+    assert(matchesTrait(mon, second, mon[second]));
+    assert(!matchesTrait(mon, second, mon[key]));
+    assert(!matchesTrait(mon, second, '-'));
+    assert(!traitOptions(mon, key).includes(mon[second]));
+    assert(!traitOptions(mon, second).includes(mon[key]));
+    const cleared = { ...mon, [second]: '' };
+    assert.equal(traitValue(cleared, key), mon[key]);
+    assert(matchesTrait(cleared, second, '-'));
+    assert(!matchesTrait(cleared, key, '-'));
+    assert(traitOptions(cleared, key).includes(mon[second]));
+    assert.deepEqual(traitOptions({}, key), traitOptions({}, second));
+  }
+  const landscape = { ...mon, landscape: 1 };
+  for (const key of traitFields) {
+    assert.equal(traitValue(landscape, key), '');
+    assert(!matchesTrait(landscape, key, '-'));
+    assert(!matchesTrait(landscape, key, 'Angel'));
+  }
 });
