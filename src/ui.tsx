@@ -23,7 +23,7 @@ export function Brand() {
   return (
     <div className="brand">
       <img src="./gan-rock.webp" alt="GAN rock" />
-      <h1>Supper Metal Mons!!!</h1>
+      <h1>Super Metal Mons!!!</h1>
       <span>(GEN 3)</span>
     </div>
   );

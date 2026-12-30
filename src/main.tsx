@@ -178,6 +178,12 @@ function Gallery() {
             : x.localeCompare(String(y), undefined, { numeric: true });
       return (desc ? -d : d) || a.id - b.id;
     });
+  // Keep disabled pieces in the grid and sidebar navigation, but out of the total.
+  const disabledCount = visible.filter((m) => m.disabled).length;
+  const enabledCount = visible.length - disabledCount;
+  const enabledLabel = enabledCount + (enabledCount === 1 ? ' mon' : ' mons');
+  const disabledLabel = disabledCount + ' disabled';
+  const disabledOnly = filters.status === 'Disabled';
   const idx = visible.findIndex((m) => m.id === selected),
     active = selected ? list.get(selected) : undefined;
   const reset = () => {
@@ -400,7 +406,8 @@ function Gallery() {
                     />
                   </div>
                   <button className="yellow fill" onClick={() => popup('')}>
-                    Show {visible.length} {visible.length === 1 ? 'mon' : 'mons'}
+                    Show {disabledOnly || (disabledCount && !enabledCount) ? disabledLabel : enabledLabel}
+                    {enabledCount > 0 && disabledCount > 0 && ' + ' + disabledLabel}
                   </button>
                 </section>
               )}
@@ -431,8 +438,12 @@ function Gallery() {
               <span>Show names</span>
             </button>
           )}
-          <span className="count">
-            {state === 'loading' ? '…' : visible.length + (visible.length === 1 ? ' mon' : ' mons')}
+          <span
+            className="count"
+            aria-live="polite"
+            title={disabledOnly ? 'Disabled pieces' : 'Enabled pieces only'}
+          >
+            {state === 'loading' ? '…' : disabledOnly ? disabledLabel : enabledLabel}
           </span>
           <div className="segments">
             <button

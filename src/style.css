@@ -913,8 +913,7 @@ textarea {
   .grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .sync span,
-  .count {
+  .sync span {
     display: none;
   }
   .brand h1 {
@@ -1113,8 +1112,12 @@ textarea {
   }
 }
 @media (min-width: 671px) and (max-width: 780px) {
-  .toolbar > .segments {
-    margin-left: auto;
+  .gallery-controls .popup-host > button {
+    gap: 6px;
+    padding-inline: 9px;
+  }
+  .toolbar .segments button {
+    width: 35px;
   }
 }
 @media (max-width: 465px), (min-width: 671px) and (max-width: 860px) {
