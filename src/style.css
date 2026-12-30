@@ -1335,11 +1335,10 @@ textarea {
   border-radius: 8px;
 }
 @media (hover: hover) and (pointer: fine) {
-  .card .code,
-  .card .curate {
+  .card :is(.code, .curate, .name) {
     transition: opacity 0.13s;
   }
-  .card:not(:hover):not(:has(:focus-visible)) :is(.code, .curate) {
+  .card:not(:hover):not(:has(:focus-visible)) :is(.code, .curate, .name) {
     opacity: 0;
     pointer-events: none;
   }
