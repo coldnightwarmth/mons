@@ -232,125 +232,179 @@ function Gallery() {
       </header>
       <main className="wrap gallery">
         <div className="toolbar">
-          <label className="search">
-            <Search size={19} />
-            <input
-              placeholder="Search mons…"
-              aria-label="Search mons"
-              value={query}
-              onChange={(e) => search(e.target.value)}
-            />
-            {query && (
-              <button aria-label="Clear search" className="flat" onClick={() => search('')}>
-                <X size={17} />
-              </button>
-            )}
-          </label>
-          <div className="popup-host filter">
-            <button
-              className={entries.length || open === 'filter' ? 'lilac' : ''}
-              aria-expanded={open === 'filter'}
-              onClick={() => toggle('filter')}
-            >
-              <SlidersHorizontal size={18} />
-              Filters{entries.length > 0 && <b>{entries.length}</b>}
-            </button>
-            {open === 'filter' && (
-              <section className="popup filters">
-                <div className="row">
-                  <h3>Filters</h3>
-                  <button
-                    className="linkbtn"
-                    onClick={() => {
-                      filter(defaults);
-                      star(false);
-                    }}
-                  >
-                    Reset
-                  </button>
-                </div>
-                <div className="data">
-                  {noteOptions.length > 0 && (
-                    <div className="wide">
-                      <Select
-                        title="Note"
-                        value={filters.note}
-                        options={noteOptions}
-                        prompt="All"
-                        onChange={(note) => filter({ ...filters, note })}
-                      />
-                    </div>
-                  )}
-                  <Select
-                    title="Status"
-                    value={filters.status}
-                    prompt="All"
-                    options={['Enabled', 'Disabled']}
-                    onChange={(status) => filter({ ...filters, status })}
-                  />
-                  <Select
-                    title="Kind"
-                    value={filters.kind}
-                    prompt="All"
-                    options={['Mon', 'Landscape']}
-                    onChange={(kind) =>
-                      filter(
-                        kind === 'Landscape'
-                          ? {
-                              ...defaults,
-                              kind,
-                              note: filters.note,
-                              name: filters.name,
-                              image: filters.image,
-                              status: filters.status,
-                            }
-                          : { ...filters, kind },
-                      )
-                    }
-                  />
-                  {filters.kind !== 'Landscape' && (
-                    <div className="wide">
-                      <Select
-                        title="Background"
-                        value={filters.background}
-                        prompt="All"
-                        options={['True', 'False']}
-                        onChange={(background) => filter({ ...filters, background })}
-                      />
-                    </div>
-                  )}
-                  {filters.kind !== 'Landscape' &&
-                    traitFields.map((f) => (
-                      <Select
-                        key={f}
-                        title={labels[f]}
-                        value={filters[f]}
-                        prompt="All"
-                        empty="Unassigned"
-                        options={traits[f]}
-                        onChange={(v) => filter({ ...filters, [f]: v })}
-                      />
-                    ))}
-                  <Select
-                    title="Name"
-                    value={filters.name}
-                    prompt="All"
-                    options={['Named', 'Unnamed']}
-                    onChange={(v) => filter({ ...filters, name: v })}
-                  />
-                  <Select
-                    title="Image"
-                    value={filters.image}
-                    prompt="All"
-                    options={['Original', 'Edited']}
-                    onChange={(v) => filter({ ...filters, image: v })}
-                  />
-                </div>
-                <button className="yellow fill" onClick={() => popup('')}>
-                  Show {visible.length} {visible.length === 1 ? 'mon' : 'mons'}
+          <div className="gallery-controls">
+            <label className="search">
+              <Search size={19} />
+              <input
+                placeholder="Search mons…"
+                aria-label="Search mons"
+                value={query}
+                onChange={(e) => search(e.target.value)}
+              />
+              {query && (
+                <button aria-label="Clear search" className="flat" onClick={() => search('')}>
+                  <X size={17} />
                 </button>
-              </section>
-            )}
+              )}
+            </label>
+            <div className="popup-host sort">
+              <button
+                aria-expanded={open === 'sort'}
+                aria-label={'Sort by ' + labels[sort]}
+                title={'Sort by ' + labels[sort]}
+                className={open === 'sort' ? 'lilac' : ''}
+                onClick={() => toggle('sort')}
+              >
+                {sort === 'random' ? (
+                  <Shuffle size={18} />
+                ) : desc ? (
+                  <ArrowDownWideNarrow size={18} />
+                ) : (
+                  <ArrowUpNarrowWide size={18} />
+                )}
+                <span>{labels[sort]}</span>
+                <ChevronDown size={16} />
+              </button>
+              {open === 'sort' && (
+                <section className="popup sorts">
+                  <h3>Sort by</h3>
+                  {options.map((s) => (
+                    <button
+                      key={s}
+                      onClick={() => {
+                        if (s === 'random') shuffle(new Map(all.map((m) => [m.id, Math.random()])));
+                        order(s);
+                        reverse(s === 'rev');
+                        popup('');
+                      }}
+                    >
+                      {labels[s]}
+                      {sort === s && (s === 'random' ? <Shuffle size={16} /> : <Check size={16} />)}
+                    </button>
+                  ))}
+                  {sort !== 'random' && <hr />}
+                  {sort !== 'random' &&
+                    ['Ascending', 'Descending'].map((v, i) => (
+                      <button
+                        key={v}
+                        onClick={() => {
+                          reverse(!!i);
+                          popup('');
+                        }}
+                      >
+                        {v}
+                        {desc === !!i && <Check size={16} />}
+                      </button>
+                    ))}
+                </section>
+              )}
+            </div>
+            <div className="popup-host filter">
+              <button
+                className={entries.length || open === 'filter' ? 'lilac' : ''}
+                aria-expanded={open === 'filter'}
+                onClick={() => toggle('filter')}
+              >
+                <SlidersHorizontal size={18} />
+                Filters{entries.length > 0 && <b>{entries.length}</b>}
+              </button>
+              {open === 'filter' && (
+                <section className="popup filters">
+                  <div className="row">
+                    <h3>Filters</h3>
+                    <button
+                      className="linkbtn"
+                      onClick={() => {
+                        filter(defaults);
+                        star(false);
+                      }}
+                    >
+                      Reset
+                    </button>
+                  </div>
+                  <div className="data">
+                    {noteOptions.length > 0 && (
+                      <div className="wide">
+                        <Select
+                          title="Note"
+                          value={filters.note}
+                          options={noteOptions}
+                          prompt="All"
+                          onChange={(note) => filter({ ...filters, note })}
+                        />
+                      </div>
+                    )}
+                    <Select
+                      title="Status"
+                      value={filters.status}
+                      prompt="All"
+                      options={['Enabled', 'Disabled']}
+                      onChange={(status) => filter({ ...filters, status })}
+                    />
+                    <Select
+                      title="Kind"
+                      value={filters.kind}
+                      prompt="All"
+                      options={['Mon', 'Landscape']}
+                      onChange={(kind) =>
+                        filter(
+                          kind === 'Landscape'
+                            ? {
+                                ...defaults,
+                                kind,
+                                note: filters.note,
+                                name: filters.name,
+                                image: filters.image,
+                                status: filters.status,
+                              }
+                            : { ...filters, kind },
+                        )
+                      }
+                    />
+                    {filters.kind !== 'Landscape' && (
+                      <div className="wide">
+                        <Select
+                          title="Background"
+                          value={filters.background}
+                          prompt="All"
+                          options={['True', 'False']}
+                          onChange={(background) => filter({ ...filters, background })}
+                        />
+                      </div>
+                    )}
+                    {filters.kind !== 'Landscape' &&
+                      traitFields.map((f) => (
+                        <Select
+                          key={f}
+                          title={labels[f]}
+                          value={filters[f]}
+                          prompt="All"
+                          empty="Unassigned"
+                          options={traits[f]}
+                          onChange={(v) => filter({ ...filters, [f]: v })}
+                        />
+                      ))}
+                    <Select
+                      title="Name"
+                      value={filters.name}
+                      prompt="All"
+                      options={['Named', 'Unnamed']}
+                      onChange={(v) => filter({ ...filters, name: v })}
+                    />
+                    <Select
+                      title="Image"
+                      value={filters.image}
+                      prompt="All"
+                      options={['Original', 'Edited']}
+                      onChange={(v) => filter({ ...filters, image: v })}
+                    />
+                  </div>
+                  <button className="yellow fill" onClick={() => popup('')}>
+                    Show {visible.length} {visible.length === 1 ? 'mon' : 'mons'}
+                  </button>
+                </section>
+              )}
+            </div>
           </div>
           <button
             aria-pressed={stars}
@@ -380,57 +434,6 @@ function Gallery() {
           <span className="count">
             {state === 'loading' ? '…' : visible.length + (visible.length === 1 ? ' mon' : ' mons')}
           </span>
-          <div className="popup-host sort">
-            <button
-              aria-expanded={open === 'sort'}
-              aria-label={'Sort by ' + labels[sort]}
-              className={open === 'sort' ? 'lilac' : ''}
-              onClick={() => toggle('sort')}
-            >
-              {sort === 'random' ? (
-                <Shuffle size={18} />
-              ) : desc ? (
-                <ArrowDownWideNarrow size={18} />
-              ) : (
-                <ArrowUpNarrowWide size={18} />
-              )}
-              <span>{labels[sort]}</span>
-              <ChevronDown size={16} />
-            </button>
-            {open === 'sort' && (
-              <section className="popup sorts">
-                <h3>Sort by</h3>
-                {options.map((s) => (
-                  <button
-                    key={s}
-                    onClick={() => {
-                      if (s === 'random') shuffle(new Map(all.map((m) => [m.id, Math.random()])));
-                      order(s);
-                      reverse(s === 'rev');
-                      popup('');
-                    }}
-                  >
-                    {labels[s]}
-                    {sort === s && (s === 'random' ? <Shuffle size={16} /> : <Check size={16} />)}
-                  </button>
-                ))}
-                {sort !== 'random' && <hr />}
-                {sort !== 'random' &&
-                  ['Ascending', 'Descending'].map((v, i) => (
-                    <button
-                      key={v}
-                      onClick={() => {
-                        reverse(!!i);
-                        popup('');
-                      }}
-                    >
-                      {v}
-                      {desc === !!i && <Check size={16} />}
-                    </button>
-                  ))}
-              </section>
-            )}
-          </div>
           <div className="segments">
             <button
               title="Grid view"
