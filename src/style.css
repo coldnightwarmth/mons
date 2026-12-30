@@ -1028,7 +1028,7 @@ textarea {
   .sort {
     order: 5;
   }
-  .segments {
+  .toolbar .segments {
     order: 6;
   }
   .toolbar button,
@@ -1112,7 +1112,7 @@ textarea {
   .count {
     font-size: 0.76rem;
   }
-  .segments button {
+  .toolbar .segments button {
     max-width: 31px;
   }
   .sort > button {

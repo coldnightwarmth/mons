@@ -6,7 +6,8 @@
 
 - Click any Mon to edit its name and traits. Fields autosave independently. Stars and notes are shared. The optional display name for notes is self-reported.
 - Use **Uniform crop** to trim around the center of the current frame. It keeps the current proportions in Square and Free mode. Drag anywhere inside the frame to move the artwork, including at 100% scale. Exposed areas stay white in previews and downloads. Drag the frame outline or hold Shift while dragging to move the crop itself. The handles resize it. Reduce **Image scale** to add more white space. **View** zoom changes only the editor view.
-- The white brush has solid and soft edges. Liquify pushes pixels along a drag. Undo and redo work throughout the editing session. **Save image** updates the shared result. **Restore** returns to the original upload.
+- **Brush** has solid and soft white brushes. With **Clone**, tap the source, then paint elsewhere. Use **Pick source** or Alt/Option-click to sample again. Enable **Heal** to match local lighting. **Smart Heal** fills the area you paint from nearby detail when you release. Small strokes work best.
+- **Liquify** has **Push** for moving pixels and **Blur** for softening details. Switch **Before** and **After** to see the original and the retouched version in the same frame. Undo and redo work throughout the editing session. **Save image** updates the shared result. **Restore** returns to the original upload.
 - Download exports the current crop as a PNG. Gallery thumbnails use the same crop and scale. Batch uploads are available under **Add mons**.
 
 **Filters → Note** selects an exact shared note. Search also looks for text inside notes. **Kind** separates landscapes from Mons, and **Background** filters Mons with or without that trait. Choose **Sort by → Random** to shuffle. Filtering and opening items keep that order until you select Random again or switch sorting.

@@ -5,7 +5,11 @@ import { artwork, post } from './sync';
 import { blobOf, cropped } from './media';
 import { tools, icons, Close, Modal } from './ui';
 import { clamp, paint, push, cropChange, cropRange, uniformCrop, type Point } from './painting';
+import { blurStroke, cloneStroke, selectionStroke, type PixelStroke } from './strokes';
 import './editor.css';
+
+const brushes = ['Solid', 'Soft', 'Clone', 'Smart Heal'] as const;
+type BrushMode = (typeof brushes)[number];
 
 type Snapshot = { pixels: ImageData; crop: Box };
 type Gesture = {
@@ -16,10 +20,13 @@ type Gesture = {
   box: Box;
   pan: Point;
   snapshot?: Snapshot;
+  stroke?: PixelStroke;
+  healMask?: Uint8Array;
 };
 const center = { x: 0, y: 0 };
 export default function Editor({ mon, initial, close }: { mon: Mon; initial: Tool; close: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null),
+    baseline = useRef<HTMLCanvasElement>(null),
     stage = useRef<HTMLDivElement>(null),
     cursor = useRef<HTMLDivElement>(null);
   const undo = useRef<Snapshot[]>([]),
@@ -31,7 +38,18 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
   const [saving, save] = useState(false),
     [discard, ask] = useState(false),
     [dirty, mark] = useState(false);
-  const [soft, setSoft] = useState(false),
+  const [mode, setMode] = useState<BrushMode>('Solid'),
+    [distort, setDistort] = useState<'Push' | 'Blur'>('Push'),
+    [blur, setBlur] = useState(48),
+    [blurPower, setBlurPower] = useState(72),
+    [opacity, setOpacity] = useState(100),
+    [heal, setHeal] = useState(false),
+    [sample, pickSample] = useState<Point | null>(null),
+    [healing, setHealing] = useState(false),
+    [before, showBefore] = useState(false),
+    [original, setOriginal] = useState<Blob | null>(null),
+    [previewReady, setPreviewReady] = useState(false),
+    [previewError, setPreviewError] = useState(false),
     [brush, setBrush] = useState(36),
     [radius, setRadius] = useState(110),
     [strength, power] = useState(58);
@@ -70,7 +88,14 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
       my = (size.h * ratio) / 2;
     box({ ...crop, scale: n, dx: clamp(crop.dx || 0, -mx, mx), dy: clamp(crop.dy || 0, -my, my) });
   }
-  const diameter = tool === 'Brush' ? brush : radius;
+  const marker = useRef<HTMLSpanElement>(null);
+  const worker = useRef<Worker | null>(null);
+  const clone = tool === 'Brush' && mode === 'Clone';
+  const blurring = tool === 'Liquify' && distort === 'Blur';
+  const diameter = tool === 'Brush' ? brush : blurring ? blur : radius;
+  const effect = clone ? opacity : blurring ? blurPower : strength;
+  const amountLabel = clone ? 'Opacity' : 'Strength';
+  const busy = saving || healing;
   const scale = Math.max(0.001, Math.min((room.w - 40) / size.w, (room.h - 40) / size.h)) * zoom;
   const context = () => canvas.current!.getContext('2d', { willReadFrequently: true })!;
   useEffect(() => {
@@ -80,7 +105,10 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
     obs.observe(stage.current!);
     let active = true;
     artwork(fileKey(mon))
-      .then((blob) => createImageBitmap(blob))
+      .then((blob) => {
+        if (active && !mon.edit) setOriginal(blob);
+        return createImageBitmap(blob);
+      })
       .then((img) => {
         if (!active) {
           img.close();
@@ -103,8 +131,38 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
     return () => {
       active = false;
       obs.disconnect();
+      worker.current?.terminate();
     };
   }, [mon]);
+  // Comparison is a separate display layer. It shares the live transform
+  // but never replaces the editable pixels or touches the undo stack.
+  useEffect(() => {
+    if (!before || previewReady) return;
+    let active = true;
+    (original ? Promise.resolve(original) : artwork(fileKey(mon, 'original')))
+      .then((blob) => createImageBitmap(blob))
+      .then((img) => {
+        try {
+          if (!active) return;
+          const c = baseline.current!;
+          c.width = img.width;
+          c.height = img.height;
+          c.getContext('2d', { willReadFrequently: true })!.drawImage(img, 0, 0);
+          setPreviewReady(true);
+        } finally {
+          img.close();
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setPreviewError(true);
+          showBefore(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [before, mon, original, previewReady]);
   const snapshot = (): Snapshot => ({ pixels: context().getImageData(0, 0, size.w, size.h), crop });
   function record(s: Snapshot) {
     undo.current.push(s);
@@ -115,11 +173,12 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
     update([undo.current.length, 0]);
   }
   function step(forward = false) {
-    if (saving || gesture.current) return;
+    if (busy || gesture.current) return;
     const stack = forward ? redo.current : undo.current,
       other = forward ? undo.current : redo.current;
     const s = stack.pop();
     if (!s) return;
+    showBefore(false);
     other.push(snapshot());
     context().putImageData(s.pixels, 0, 0);
     box(s.crop);
@@ -161,7 +220,7 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
     };
   }
   function start(e: PE<HTMLDivElement>) {
-    if (loading || saving || gesture.current || e.button !== 0) return;
+    if (loading || busy || gesture.current || e.button !== 0) return;
     const p = point(e);
     const action = hand
       ? 'pan'
@@ -169,24 +228,40 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
         ? (e.target as HTMLElement).dataset.handle || (e.shiftKey && !fullFrame ? 'move' : 'position')
         : tool;
     if (action === 'Brush' || action === 'Liquify') {
+      if (before) return;
       const r = canvas.current!.getBoundingClientRect();
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
     }
-    gesture.current = {
+    if (action === 'Brush' && clone && (!sample || e.altKey)) {
+      pickSample(p);
+      return;
+    }
+    const g: Gesture = {
       id: e.pointerId,
       action,
       start: { x: e.clientX, y: e.clientY },
       last: p,
       box: crop,
       pan,
-      snapshot: action === 'Brush' ? snapshot() : undefined,
+      snapshot: action === 'Brush' || (action === 'Liquify' && blurring) ? snapshot() : undefined,
     };
+    gesture.current = g;
     e.currentTarget.setPointerCapture(e.pointerId);
-    if (action === 'Brush') paint(context(), p, p, diameter / 2, soft);
+    if (g.snapshot) {
+      const src = g.snapshot.pixels;
+      if (blurring) g.stroke = blurStroke(src, diameter / 2, blurPower / 100);
+      else if (clone && sample) g.stroke = cloneStroke(src, diameter / 2, sample, p, heal, opacity / 100);
+      else if (mode === 'Smart Heal') {
+        g.stroke = selectionStroke(src, diameter / 2);
+        g.healMask = g.stroke.mask;
+      }
+      if (g.stroke) g.stroke.draw(context(), p, p);
+      else paint(context(), p, p, diameter / 2, mode === 'Soft');
+    }
     move(e);
   }
   function move(e: PE<HTMLDivElement>) {
-    if (loading || saving) return;
+    if (loading || busy) return;
     const p = point(e),
       g = gesture.current;
     if (cursor.current) {
@@ -206,8 +281,11 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
     }
     if (!dx && !dy && !g.snapshot) return;
     if (!g.snapshot) g.snapshot = snapshot();
-    if (g.action === 'Brush') {
-      if (p.x !== g.last.x || p.y !== g.last.y) paint(context(), g.last, p, diameter / 2, soft);
+    if (g.stroke) {
+      if (marker.current) marker.current.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+      if (p.x !== g.last.x || p.y !== g.last.y) g.stroke.draw(context(), g.last, p);
+    } else if (g.action === 'Brush') {
+      if (p.x !== g.last.x || p.y !== g.last.y) paint(context(), g.last, p, diameter / 2, mode === 'Soft');
     } else if (g.action === 'Liquify') push(context(), g.last, p, diameter / 2, strength / 100);
     else if (g.action === 'position') {
       // The source can pass any edge of the white canvas, including at 100%.
@@ -225,11 +303,37 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
       });
     g.last = p;
   }
+  function finishHeal(s: Snapshot, mask: Uint8Array) {
+    setHealing(true);
+    setError('');
+    function finish(result?: ImageData, message?: string) {
+      worker.current?.terminate();
+      worker.current = null;
+      context().putImageData(result ?? s.pixels, 0, 0);
+      if (result) record(s);
+      else setError(message || 'Smart Heal failed. Try a smaller selection.');
+      setHealing(false);
+    }
+    try {
+      const job = (worker.current = new Worker(new URL('./heal.worker.ts', import.meta.url), {
+        type: 'module',
+      }));
+      job.onmessage = (e) => finish(e.data.result, e.data.error);
+      job.onerror = () => finish();
+      job.postMessage({ image: s.pixels, mask }, [mask.buffer]);
+    } catch {
+      finish();
+    }
+  }
   function end(e: PE<HTMLDivElement>) {
     const g = gesture.current;
     if (!g || g.id !== e.pointerId) return;
-    if (g.snapshot) record(g.snapshot);
     gesture.current = null;
+    if (marker.current) marker.current.style.transform = '';
+    if (g.snapshot && g.healMask) {
+      if (e.type === 'pointercancel') context().putImageData(g.snapshot.pixels, 0, 0);
+      else finishHeal(g.snapshot, g.healMask);
+    } else if (g.snapshot) record(g.snapshot);
     if (e.pointerType === 'touch' && cursor.current) cursor.current.style.display = 'none';
   }
   function makeSquare() {
@@ -247,12 +351,13 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
     lock(true);
   }
   function dismiss() {
-    if (!saving) {
+    if (!busy && !gesture.current) {
       if (dirty) ask(true);
       else close();
     }
   }
   async function commit() {
+    if (busy || gesture.current) return;
     save(true);
     setError('');
     try {
@@ -290,7 +395,7 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
             className="flat"
             title="Undo"
             aria-label="Undo"
-            disabled={!history[0] || saving}
+            disabled={!history[0] || busy}
             onClick={() => step()}
           >
             <Undo2 size={20} />
@@ -299,7 +404,7 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
             className="flat"
             title="Redo"
             aria-label="Redo"
-            disabled={!history[1] || saving}
+            disabled={!history[1] || busy}
             onClick={() => step(true)}
           >
             <Redo2 size={20} />
@@ -308,11 +413,13 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
           <Close onClick={dismiss} />
         </div>
       </div>
-      <div className="edit-main">
+      <div className="edit-main" inert={healing}>
         <div className="canvas-area" ref={stage}>
           {loading && !error && <span className="spinner" />}
           <div
-            className={'paper ' + (hand ? 'panning' : tool === 'Crop' ? 'cut' : 'painting')}
+            className={
+              'paper ' + (hand ? 'panning' : tool === 'Crop' ? 'cut' : before ? 'viewing' : 'painting')
+            }
             style={{
               visibility: loading ? 'hidden' : 'visible',
               width: size.w * scale,
@@ -329,17 +436,35 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
             }}
           >
             <div className="source-clip">
-              <canvas
-                aria-label="Image canvas"
-                ref={canvas}
+              <div
+                className="retouch-layer"
                 style={{
-                  position: 'absolute',
                   width: pos.width * scale,
                   height: pos.height * scale,
                   top: pos.y * scale,
                   left: pos.x * scale,
                 }}
-              />
+              >
+                <canvas aria-label="Image canvas" ref={canvas} />
+                <canvas
+                  ref={baseline}
+                  className="before-layer"
+                  aria-label="Before retouching"
+                  hidden={!before || !previewReady}
+                />
+                {clone && sample && !before && !hand && (
+                  <span
+                    className="clone-source"
+                    ref={marker}
+                    style={{
+                      left: sample.x * scale * pos.factor,
+                      top: sample.y * scale * pos.factor,
+                      width: diameter * scale * pos.factor,
+                      height: diameter * scale * pos.factor,
+                    }}
+                  />
+                )}
+              </div>
             </div>
             <div
               className={'cropbox ' + (tool === 'Crop' && !hand ? 'adjust' : '')}
@@ -367,7 +492,7 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
                   <span className={'handle ' + h} key={h} data-handle={h} style={{ cursor: h + '-resize' }} />
                 ))}
             </div>
-            {tool !== 'Crop' && !hand && (
+            {tool !== 'Crop' && !hand && !before && !healing && (
               <div
                 className="brush-ring"
                 ref={cursor}
@@ -375,6 +500,17 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
               />
             )}
           </div>
+          {(before || healing || previewError) && (
+            <span className="retouch-status" role="status">
+              {healing
+                ? 'Healing…'
+                : previewError
+                  ? 'Original unavailable'
+                  : previewReady
+                    ? 'Before'
+                    : 'Loading original…'}
+            </span>
+          )}
         </div>
         <aside>
           <div className="tools">
@@ -383,6 +519,7 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
               return (
                 <button
                   onClick={() => {
+                    showBefore(false);
                     choose(t);
                     panning(false);
                   }}
@@ -464,37 +601,98 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
               </>
             ) : (
               <>
-                {tool === 'Brush' && (
-                  <div className="segments">
-                    <button aria-pressed={!soft} onClick={() => setSoft(false)}>
-                      Solid
-                    </button>
-                    <button aria-pressed={soft} onClick={() => setSoft(true)}>
-                      Soft
-                    </button>
+                {tool === 'Brush' ? (
+                  <div className="segments brush-modes">
+                    {brushes.map((b) => (
+                      <button
+                        key={b}
+                        aria-pressed={mode === b}
+                        onClick={() => {
+                          if (b === 'Smart Heal' || b === 'Clone') setBrush((n) => Math.max(3, n));
+                          setMode(b);
+                          showBefore(false);
+                        }}
+                      >
+                        {b}
+                      </button>
+                    ))}
                   </div>
+                ) : (
+                  <div className="segments liquify-modes">
+                    {(['Push', 'Blur'] as const).map((v) => (
+                      <button
+                        key={v}
+                        aria-pressed={distort === v}
+                        onClick={() => {
+                          setDistort(v);
+                          showBefore(false);
+                        }}
+                      >
+                        {v}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {clone && (
+                  <div className="clone-controls">
+                    <button
+                      aria-pressed={!sample}
+                      onClick={() => {
+                        pickSample(null);
+                        showBefore(false);
+                      }}
+                    >
+                      Pick source
+                    </button>
+                    <label>
+                      <input type="checkbox" checked={heal} onChange={(e) => setHeal(e.target.checked)} />
+                      Heal
+                    </label>
+                    <small>
+                      {sample
+                        ? 'Paint to copy. Alt/Option-click to resample.'
+                        : 'Tap the image to pick a source.'}
+                    </small>
+                  </div>
+                )}
+                {tool === 'Brush' && mode === 'Smart Heal' && (
+                  <small className="heal-tip">
+                    Paint over a flaw, then release to fill it from nearby detail.
+                  </small>
                 )}
                 <label>
                   Size <b>{diameter} px</b>
                   <input
                     aria-label="Size"
                     type="range"
-                    min={tool === 'Brush' ? 1 : 8}
-                    max={tool === 'Brush' ? 240 : 360}
+                    min={
+                      clone || (mode === 'Smart Heal' && tool === 'Brush')
+                        ? 3
+                        : blurring
+                          ? 4
+                          : tool === 'Brush'
+                            ? 1
+                            : 8
+                    }
+                    max={tool === 'Brush' || blurring ? 240 : 360}
                     value={diameter}
-                    onChange={(e) => (tool === 'Brush' ? setBrush : setRadius)(+e.target.value)}
+                    onChange={(e) =>
+                      (tool === 'Brush' ? setBrush : blurring ? setBlur : setRadius)(+e.target.value)
+                    }
                   />
                 </label>
-                {tool === 'Liquify' && (
+                {(tool === 'Liquify' || clone) && (
                   <label>
-                    Strength <b>{strength}%</b>
+                    {amountLabel} <b>{effect}%</b>
                     <input
-                      aria-label="Strength"
+                      aria-label={amountLabel}
                       type="range"
                       min={1}
                       max={100}
-                      value={strength}
-                      onChange={(e) => power(+e.target.value)}
+                      value={effect}
+                      onChange={(e) =>
+                        (clone ? setOpacity : blurring ? setBlurPower : power)(+e.target.value)
+                      }
                     />
                   </label>
                 )}
@@ -502,13 +700,23 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
             )}
           </div>
           <p>
-            {hand
-              ? 'Drag the image to pan.'
-              : tool === 'Crop'
-                ? 'Drag the image to position it on white. Drag the outline to move the crop or the handles to resize it.'
-                : tool === 'Brush'
-                  ? 'Paint with white to clean up small details.'
-                  : 'Drag to gently push pixels in the direction of your stroke.'}
+            {before
+              ? 'Choose After to continue retouching.'
+              : hand
+                ? 'Drag the image to pan.'
+                : tool === 'Crop'
+                  ? 'Drag the image to position it on white. Drag the outline to move the crop or the handles to resize it.'
+                  : blurring
+                    ? 'Brush over an area to soften it. Use another stroke for more blur.'
+                    : clone
+                      ? heal
+                        ? 'Blend the sampled texture with local color and light.'
+                        : 'Copy the sampled pixels with a feathered edge.'
+                      : tool === 'Brush'
+                        ? mode === 'Smart Heal'
+                          ? 'Use a slightly larger tip than the area you want to remove.'
+                          : 'Paint with white to clean up small details.'
+                        : 'Drag to gently push pixels in the direction of your stroke.'}
           </p>
           <div className="zoom">
             <small>View</small>
@@ -567,10 +775,36 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
           </>
         ) : (
           <>
-            <button onClick={dismiss} disabled={saving}>
+            <div className="segments retouch-toggle" role="group" aria-label="Compare retouching">
+              <button
+                aria-pressed={before}
+                disabled={loading || busy}
+                title="Show the original artwork with the current crop"
+                onClick={() => {
+                  if (!gesture.current) {
+                    setPreviewError(false);
+                    showBefore(true);
+                  }
+                }}
+              >
+                Before
+              </button>
+              <button
+                aria-pressed={!before}
+                disabled={loading || busy}
+                title="Show all edits"
+                onClick={() => {
+                  setPreviewError(false);
+                  showBefore(false);
+                }}
+              >
+                After
+              </button>
+            </div>
+            <button onClick={dismiss} disabled={busy}>
               Cancel
             </button>
-            <button onClick={commit} disabled={loading || saving || !dirty} className="yellow">
+            <button onClick={commit} disabled={loading || busy || !dirty} className="yellow">
               <Check size={18} />
               {saving ? 'Saving…' : 'Save image'}
             </button>
