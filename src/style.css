@@ -843,6 +843,14 @@ textarea {
   .toolbar {
     gap: 11px;
   }
+  .names-toggle span {
+    display: none;
+  }
+}
+@media (max-width: 1030px) {
+  .starfilter span {
+    display: none;
+  }
 }
 @media (max-width: 930px) {
   .brand {
@@ -854,7 +862,6 @@ textarea {
   .brand h1 {
     font-size: 2.25rem;
   }
-  .starfilter span,
   .actions button:first-of-type span {
     display: none;
   }
@@ -925,7 +932,7 @@ textarea {
   .toolbar {
     gap: 9px;
   }
-  .toolbar > .starfilter {
+  .toolbar > :is(.starfilter, .names-toggle) {
     padding-inline: 10px;
   }
   .gallery {
@@ -1025,7 +1032,7 @@ textarea {
     margin: 0 auto 0 0;
     font-size: 0.85rem;
   }
-  .toolbar > .starfilter {
+  .toolbar > :is(.starfilter, .names-toggle) {
     order: 4;
   }
   .sort {
@@ -1099,6 +1106,11 @@ textarea {
   }
   .gate form {
     padding: 23px;
+  }
+}
+@media (max-width: 440px), (min-width: 671px) and (max-width: 860px) {
+  .names-toggle ~ .sort > button span {
+    display: none;
   }
 }
 @media (max-width: 375px) {
@@ -1342,11 +1354,17 @@ textarea {
   background: #fffffff2;
   border-radius: 8px;
 }
+.grid[data-show-names='false'] .card:not(:has(:focus-visible)) .name {
+  opacity: 0;
+}
 @media (hover: hover) and (pointer: fine) {
   .card :is(.code, .curate, .name) {
     transition: opacity 0.13s;
   }
-  .card:not(:hover):not(:has(:focus-visible)) :is(.code, .curate, .name) {
+  .grid[data-show-names='false'] .card:hover .name {
+    opacity: 1;
+  }
+  .card:not(:hover):not(:has(:focus-visible)) :is(.code, .curate) {
     opacity: 0;
     pointer-events: none;
   }

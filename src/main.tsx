@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import {
   Search,
   Star,
+  Tag,
   SlidersHorizontal,
   ChevronDown,
   ArrowDownWideNarrow,
@@ -105,6 +106,10 @@ function Gallery() {
     [desc, reverse] = useState(false);
   const [ranks, shuffle] = useState(new Map<number, number>());
   const [view, changeView] = useState(localStorage.getItem('mons-view') || 'grid');
+  const [showNames, setShowNames] = useState(() => {
+    const saved = localStorage.getItem('mons-show-names');
+    return saved === null ? !matchMedia('(hover: hover) and (pointer: fine)').matches : saved === 'true';
+  });
   const [open, popup] = useState(''),
     [selected, pick] = useState<number | null>(null);
 
@@ -357,6 +362,21 @@ function Gallery() {
             <Star size={18} fill={stars ? 'currentColor' : 'none'} />
             <span>Starred</span>
           </button>
+          {view === 'grid' && (
+            <button
+              className={'names-toggle ' + (showNames ? 'lilac' : '')}
+              aria-pressed={showNames}
+              aria-label="Show names"
+              title="Always show names on gallery tiles"
+              onClick={() => {
+                localStorage.setItem('mons-show-names', String(!showNames));
+                setShowNames(!showNames);
+              }}
+            >
+              <Tag size={18} />
+              <span>Show names</span>
+            </button>
+          )}
           <span className="count">
             {state === 'loading' ? '…' : visible.length + (visible.length === 1 ? ' mon' : ' mons')}
           </span>
@@ -463,7 +483,7 @@ function Gallery() {
             )}
           </div>
         ) : view === 'grid' ? (
-          <div className="grid">
+          <div className="grid" data-show-names={showNames}>
             {visible.map((m) => (
               <div className="card" data-disabled={!!m.disabled} key={m.id}>
                 <button
