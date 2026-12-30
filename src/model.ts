@@ -1,3 +1,5 @@
+import type { Tone } from './tone';
+
 // Gen 2 primary + supplemental slots, normalized for trailing whitespace.
 // https://opensea.io/collection/super-metal-mons-gen-2/traits
 export const traits = {
@@ -56,7 +58,7 @@ export const traits = {
 };
 export type Trait = keyof typeof traits;
 export const fields = Object.keys(traits) as Trait[];
-export type Field = Trait | 'name' | 'starred' | 'landscape' | 'background';
+export type Field = Trait | 'name' | 'starred' | 'disabled' | 'landscape' | 'background';
 export const labels = {
   name: 'Name',
   type: 'Type',
@@ -66,6 +68,7 @@ export const labels = {
   background: 'Background',
   landscape: 'Landscape',
   starred: 'Starred',
+  disabled: 'Disabled',
   random: 'Random',
   id: 'Mon ID',
   rev: 'Last edited',
@@ -81,6 +84,7 @@ export type Mon = {
   personality: string;
   brilliance: string;
   starred: number;
+  disabled: number;
   background: number;
   landscape: number;
   edit: string;
@@ -99,6 +103,7 @@ export type Box = {
   scale?: number;
   dx?: number;
   dy?: number;
+  tone?: Tone;
 };
 // The frame, padding and drag offsets are stored in unscaled source pixels.
 // The editor, thumbnail renderer and PNG exporter use the same transform.
@@ -108,7 +113,7 @@ export function placement(w: number, h: number, b?: Box) {
     y = ((1 - factor) * h) / 2 + (b?.dy ?? 0);
   return { factor, x, y, width: w * factor, height: h * factor };
 }
-export type Tool = 'Crop' | 'Brush' | 'Liquify';
+export type Tool = 'Crop' | 'Brush' | 'Liquify' | 'Adjust';
 export const tag = (id: number) => '#' + String(id).padStart(3, '0');
 export const fileKey = (m: Mon, kind: 'full' | 'thumb' | 'original' = 'full') => {
   const key = (kind !== 'original' && m.edit) || m.source;

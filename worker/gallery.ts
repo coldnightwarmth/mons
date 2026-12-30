@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers';
 
+import { isTone } from '../src/tone';
 import { traits, type Mon, type Note, type Trait } from '../src/model';
 
 const reply = (body: unknown, status = 200) =>
@@ -49,7 +50,8 @@ async function save(id: number, key: string, value: string | number, prev: strin
   );
 }
 function validTrait(key: string, v: unknown) {
-  if (key === 'starred' || key === 'background' || key === 'landscape') return v === 0 || v === 1;
+  if (key === 'starred' || key === 'disabled' || key === 'background' || key === 'landscape')
+    return v === 0 || v === 1;
   if (typeof v !== 'string') return false;
   if (key === 'name') return v.length <= 100;
   return Object.hasOwn(traits, key) && (!v || traits[key as Trait].includes(v));
@@ -85,7 +87,7 @@ async function upload(req: Request) {
     return fail('Unsupported image format.');
   let crop = '';
   if (mode === 'edit') {
-    const { x, y, w, h, scale = 100, dx = 0, dy = 0 } = JSON.parse(String(form.get('crop'))) || {};
+    const { x, y, w, h, scale = 100, dx = 0, dy = 0, tone } = JSON.parse(String(form.get('crop'))) || {};
     if (
       ![x, y, w, h].every(Number.isInteger) ||
       x < 0 ||
@@ -103,7 +105,8 @@ async function upload(req: Request) {
       ![dx, dy].every((n) => Number.isFinite(n) && Math.abs(n) <= 4096)
     )
       return fail('Invalid image scale.');
-    crop = JSON.stringify({ x, y, w, h, scale, dx, dy });
+    if (tone !== undefined && !isTone(tone)) return fail('Invalid image adjustments.');
+    crop = JSON.stringify({ x, y, w, h, scale, dx, dy, tone });
   }
   const note = String(form.get('note') || '').trim();
   const background = Number(form.get('background') ?? 0);

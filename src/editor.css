@@ -594,3 +594,44 @@
     display: none;
   }
 }
+
+.editor .tools {
+  gap: 6px;
+}
+.editor .tools button {
+  min-width: 0;
+  padding: 0;
+  font-size: 0.8rem;
+}
+.adjustments {
+  display: grid;
+  gap: 20px;
+  grid-column: 1/-1;
+}
+.adjustments .linkbtn {
+  justify-self: start;
+}
+.adjustments b {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 735px) {
+  .adjustments {
+    gap: 6px;
+  }
+  .adjustments label {
+    display: grid;
+    grid-template-columns: 82px 1fr 37px;
+    align-items: center;
+    gap: 6px;
+    min-height: 29px;
+  }
+  .adjustments b {
+    text-align: right;
+    grid-column: 3;
+  }
+  .adjustments label input {
+    grid-row: 1;
+    grid-column: 2;
+    margin: 0;
+  }
+}

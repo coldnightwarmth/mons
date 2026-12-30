@@ -19,7 +19,7 @@ import {
   Layers,
   Shuffle,
 } from 'lucide-react';
-import { Brand, Share, Add, Favorite, Select } from './ui';
+import { Brand, Share, Add, Curate, Select } from './ui';
 import { Art } from './media';
 import Details from './details';
 import DownloadAll from './download-all';
@@ -39,8 +39,9 @@ const defaults = {
   note: '',
   kind: '',
   background: '',
+  status: '',
 };
-const filterLabels = { ...labels, note: 'Note', kind: 'Kind', image: 'Image' };
+const filterLabels = { ...labels, status: 'Status', note: 'Note', kind: 'Kind', image: 'Image' };
 function Locked({ invalid = false }) {
   const [value, set] = useState(''),
     [err, error] = useState(invalid);
@@ -139,6 +140,7 @@ function Gallery() {
             hasBackground(m) ? 'Background' : '',
           ].some((s) => s.toLowerCase().includes(q))) &&
         (!filters.note || bodies.get(m.id)?.includes(filters.note)) &&
+        (!filters.status || (filters.status === 'Disabled') === !!m.disabled) &&
         (!filters.kind || (filters.kind === 'Landscape') === !!m.landscape) &&
         (!filters.background || (!m.landscape && (filters.background === 'True') === hasBackground(m))) &&
         fields.every(
@@ -201,7 +203,9 @@ function Gallery() {
               <span>Share</span>
             </button>
             <DownloadAll
-              enabled={state === 'connected' && status !== 'Saving…' && !conflict && all.length > 0}
+              enabled={
+                state === 'connected' && status !== 'Saving…' && !conflict && all.some((m) => !m.disabled)
+              }
             />
             <button className="yellow" onClick={() => popup('add')} aria-label="Add mons">
               <Plus size={21} strokeWidth={2.6} />
@@ -262,6 +266,13 @@ function Gallery() {
                     </div>
                   )}
                   <Select
+                    title="Status"
+                    value={filters.status}
+                    prompt="All"
+                    options={['Enabled', 'Disabled']}
+                    onChange={(status) => filter({ ...filters, status })}
+                  />
+                  <Select
                     title="Kind"
                     value={filters.kind}
                     prompt="All"
@@ -275,19 +286,22 @@ function Gallery() {
                               note: filters.note,
                               name: filters.name,
                               image: filters.image,
+                              status: filters.status,
                             }
                           : { ...filters, kind },
                       )
                     }
                   />
                   {filters.kind !== 'Landscape' && (
-                    <Select
-                      title="Background"
-                      value={filters.background}
-                      prompt="All"
-                      options={['True', 'False']}
-                      onChange={(background) => filter({ ...filters, background })}
-                    />
+                    <div className="wide">
+                      <Select
+                        title="Background"
+                        value={filters.background}
+                        prompt="All"
+                        options={['True', 'False']}
+                        onChange={(background) => filter({ ...filters, background })}
+                      />
+                    </div>
                   )}
                   {filters.kind !== 'Landscape' &&
                     fields.map((f) => (
@@ -440,7 +454,7 @@ function Gallery() {
         ) : view === 'grid' ? (
           <div className="grid">
             {visible.map((m) => (
-              <div className="card" key={m.id}>
+              <div className="card" data-disabled={!!m.disabled} key={m.id}>
                 <button
                   className="open"
                   aria-label={'Edit ' + (m.name || tag(m.id))}
@@ -455,7 +469,7 @@ function Gallery() {
                   </span>
                   {m.name && <span className="name">{m.name}</span>}
                 </button>
-                <Favorite m={m} />
+                <Curate m={m} />
               </div>
             ))}
           </div>
@@ -468,7 +482,7 @@ function Gallery() {
               ))}
             </div>
             {visible.map((m: Mon) => (
-              <div className="tr" key={m.id}>
+              <div className="tr" data-disabled={!!m.disabled} key={m.id}>
                 <button onClick={() => pick(m.id)}>
                   <span className="identity">
                     <Art mon={m} detail />
@@ -490,7 +504,7 @@ function Gallery() {
                     ))
                   )}
                 </button>
-                <Favorite m={m} />
+                <Curate m={m} />
               </div>
             ))}
           </div>

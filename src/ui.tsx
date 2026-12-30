@@ -8,6 +8,7 @@ import {
   Crop,
   Brush,
   Waves,
+  SlidersHorizontal,
   Link2,
   LogOut,
   Upload,
@@ -16,7 +17,7 @@ import { inviteUrl, leave, edit } from './sync';
 import { tag, type Tool, type Mon } from './model';
 import { upload } from './media';
 
-export const icons = { Crop, Brush, Liquify: Waves };
+export const icons = { Crop, Brush, Liquify: Waves, Adjust: SlidersHorizontal };
 export const tools = Object.keys(icons) as Tool[];
 export function Brand() {
   return (
@@ -27,7 +28,24 @@ export function Brand() {
     </div>
   );
 }
-export function Favorite({ m }: { m: Mon }) {
+export function Curate({ m }: { m: Mon }) {
+  const label = (m.disabled ? 'Enable ' : 'Disable ') + tag(m.id);
+  return (
+    <span className="curate">
+      <Favorite m={m} />
+      <button
+        className="flat bomb"
+        aria-label={label}
+        aria-pressed={!!m.disabled}
+        title={label + (m.disabled ? ' · Include in Download all' : ' · Exclude from Download all')}
+        onClick={() => edit(m, 'disabled', m.disabled ? 0 : 1)}
+      >
+        <img src="./bomb.png" width="24" height="24" alt="" draggable={false} />
+      </button>
+    </span>
+  );
+}
+function Favorite({ m }: { m: Mon }) {
   const title = (m.starred ? 'Unstar ' : 'Star ') + tag(m.id);
   return (
     <button
@@ -143,9 +161,7 @@ export function Share({ close }: { close: () => void }) {
         <Close onClick={close} />
       </div>
       <div className="dialog-body">
-        <p>
-          Anyone with this private link can view and edit all Mons. Share it only with people you trust.
-        </p>
+        <p>Anyone with this private link can view and edit all Mons. Share it only with people you trust.</p>
         <input
           aria-label="Private invite link"
           ref={el}

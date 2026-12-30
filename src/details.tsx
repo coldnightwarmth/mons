@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, MessageSquare, Columns2, Download, RotateCcw
 import { labels, tag, traits, fields, type Mon, type Note, type Tool } from './model';
 import { Art, download } from './media';
 import { edit, flushName, post } from './sync';
-import { Favorite, Close, Select, icons, tools, Modal } from './ui';
+import { Curate, Close, Select, icons, tools, Modal } from './ui';
 import Editor from './editor';
 import Compare from './compare/Compare';
 
@@ -54,7 +54,7 @@ export default function Details({
       <div className="bar">
         <div className="row">
           <h2 className="mono">{tag(m.id)}</h2>
-          <Favorite m={m} />
+          <Curate m={m} />
         </div>
         <div className="row">
           <button className="flat" aria-label="Previous mon" disabled={!back} onClick={back}>
@@ -109,6 +109,7 @@ export default function Details({
             </div>
           </div>
         )}
+        {!!m.disabled && <div className="disabled-info">Disabled · Excluded from Download all</div>}
         <div className="tools">
           {tools.map((t) => {
             const Icon = icons[t];

@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { artwork, post } from './sync';
 import { type Mon, type Box, fileKey, tag, placement } from './model';
+import { adjustPixels, toneFilter } from './tone';
 import { RefreshCw } from 'lucide-react';
 
 export function Art({ mon, detail = false }: { mon: Mon; detail?: boolean }) {
@@ -73,6 +74,21 @@ export function cropped(src: HTMLCanvasElement | ImageBitmap, box?: Box, max = I
   if (pos.factor < 1 || pos.x !== 0 || pos.y !== 0) {
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  const filter = toneFilter(box?.tone);
+  if (filter !== 'none' && box?.tone) {
+    if ('filter' in ctx) ctx.filter = filter;
+    else {
+      const layer = document.createElement('canvas');
+      layer.width = src.width;
+      layer.height = src.height;
+      const buffer = layer.getContext('2d')!;
+      buffer.drawImage(src, 0, 0);
+      const image = buffer.getImageData(0, 0, layer.width, layer.height);
+      adjustPixels(image.data, box.tone);
+      buffer.putImageData(image, 0, 0);
+      src = layer;
+    }
   }
   ctx.scale(canvas.width / w, canvas.height / h);
   ctx.drawImage(src, pos.x - x, pos.y - y, pos.width, pos.height);

@@ -34,7 +34,7 @@ export default function DownloadAll({ enabled }: { enabled: boolean }) {
     <>
       <button
         className="export"
-        title="Download all · PNGs and 111k JSON"
+        title="Download all enabled pieces · PNGs and 111k JSON"
         aria-label="Download all"
         disabled={!enabled || !!progress}
         onClick={download}

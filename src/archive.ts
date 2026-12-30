@@ -73,8 +73,8 @@ async function imageFor(m: Mon, signal: AbortSignal) {
   }
 }
 export async function createArchive(signal: AbortSignal, progress: (n: number, total: number) => void) {
-  const mons = await snapshot(signal);
-  if (!mons.length) throw new Error('No Mons to export.');
+  const mons = (await snapshot(signal)).filter((m) => !m.disabled);
+  if (!mons.length) throw new Error('No enabled Mons to export.');
   const created = new Date().toISOString();
   const zip = new ZipWriter(new BlobWriter('application/zip'), { level: 0, useWebWorkers: false });
   const group = 4;

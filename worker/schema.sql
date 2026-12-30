@@ -13,6 +13,7 @@ CREATE TABLE `mons` (
 	size integer, x real, y real,
     `crop` text DEFAULT '' NOT NULL,
     `background` integer NOT NULL DEFAULT 0 CHECK (background IN (0,1)),
+    `disabled` integer NOT NULL DEFAULT 0 CHECK (disabled IN (0,1)),
     `landscape` integer NOT NULL DEFAULT 0 CHECK (landscape IN (0,1))
 );
 CREATE UNIQUE INDEX `mons_revision` ON `mons` (`rev`);

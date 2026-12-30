@@ -6,6 +6,7 @@ import { blobOf, cropped } from './media';
 import { tools, icons, Close, Modal } from './ui';
 import { clamp, paint, push, cropChange, cropRange, uniformCrop, type Point } from './painting';
 import { blurStroke, cloneStroke, selectionStroke, type PixelStroke } from './strokes';
+import { controls, neutral, toneFilter, type Tone } from './tone';
 import './editor.css';
 
 const brushes = ['Solid', 'Soft', 'Clone', 'Smart Heal'] as const;
@@ -61,6 +62,18 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
     [crop, box] = useState<Box>({ x: 0, y: 0, w: 1, h: 1 });
   const [room, resize] = useState({ w: 1, h: 1 });
   const [history, update] = useState([0, 0]);
+  const adjusting = useRef<keyof Tone | null>(null);
+  const tone = crop.tone ?? neutral;
+  function changeTone(k: keyof Tone, value: number) {
+    if (adjusting.current !== k) record(snapshot());
+    adjusting.current = k;
+    showBefore(false);
+    const next = { ...tone, [k]: value };
+    box({ ...crop, tone: toneFilter(next) === 'none' ? undefined : next });
+  }
+  const endAdjust = () => {
+    adjusting.current = null;
+  };
   const scaleGesture = useRef(false);
   const trimming = useRef(false);
   const trimAnchor = useRef<{ base: Box; last: Box } | null>(null);
@@ -178,6 +191,7 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
       other = forward ? undo.current : redo.current;
     const s = stack.pop();
     if (!s) return;
+    endAdjust();
     showBefore(false);
     other.push(snapshot());
     context().putImageData(s.pixels, 0, 0);
@@ -221,6 +235,7 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
   }
   function start(e: PE<HTMLDivElement>) {
     if (loading || busy || gesture.current || e.button !== 0) return;
+    if (tool === 'Adjust' && !hand) return;
     const p = point(e);
     const action = hand
       ? 'pan'
@@ -418,7 +433,14 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
           {loading && !error && <span className="spinner" />}
           <div
             className={
-              'paper ' + (hand ? 'panning' : tool === 'Crop' ? 'cut' : before ? 'viewing' : 'painting')
+              'paper ' +
+              (hand
+                ? 'panning'
+                : tool === 'Crop'
+                  ? 'cut'
+                  : before || tool === 'Adjust'
+                    ? 'viewing'
+                    : 'painting')
             }
             style={{
               visibility: loading ? 'hidden' : 'visible',
@@ -445,7 +467,7 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
                   left: pos.x * scale,
                 }}
               >
-                <canvas aria-label="Image canvas" ref={canvas} />
+                <canvas aria-label="Image canvas" ref={canvas} style={{ filter: toneFilter(crop.tone) }} />
                 <canvas
                   ref={baseline}
                   className="before-layer"
@@ -492,7 +514,7 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
                   <span className={'handle ' + h} key={h} data-handle={h} style={{ cursor: h + '-resize' }} />
                 ))}
             </div>
-            {tool !== 'Crop' && !hand && !before && !healing && (
+            {tool !== 'Crop' && tool !== 'Adjust' && !hand && !before && !healing && (
               <div
                 className="brush-ring"
                 ref={cursor}
@@ -589,7 +611,7 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
                     disabled={loading || saving}
                     onClick={() => {
                       record(snapshot());
-                      box({ x: 0, y: 0, ...size });
+                      box({ x: 0, y: 0, ...size, tone: crop.tone });
                       lock(size.w === size.h);
                       zoomBy(1);
                     }}
@@ -599,6 +621,48 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
                   </button>
                 </div>
               </>
+            ) : tool === 'Adjust' ? (
+              <div className="adjustments">
+                {controls.map((k) => {
+                  const name = k[0].toUpperCase() + k.slice(1);
+                  return (
+                    <label key={k}>
+                      {name}
+                      <b>
+                        {tone[k] > 0 ? '+' : ''}
+                        {tone[k]}
+                      </b>
+                      <input
+                        type="range"
+                        aria-label={name}
+                        min={-100}
+                        max={100}
+                        step={1}
+                        value={tone[k]}
+                        disabled={loading || busy}
+                        onChange={(e) => changeTone(k, +e.target.value)}
+                        onPointerDown={endAdjust}
+                        onPointerUp={endAdjust}
+                        onPointerCancel={endAdjust}
+                        onLostPointerCapture={endAdjust}
+                        onKeyUp={endAdjust}
+                        onBlur={endAdjust}
+                      />
+                    </label>
+                  );
+                })}
+                <button
+                  className="linkbtn"
+                  disabled={loading || busy || !crop.tone}
+                  onClick={() => {
+                    record(snapshot());
+                    showBefore(false);
+                    box({ ...crop, tone: undefined });
+                  }}
+                >
+                  <RotateCcw size={15} /> Reset adjustments
+                </button>
+              </div>
             ) : (
               <>
                 {tool === 'Brush' ? (
@@ -706,17 +770,19 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
                 ? 'Drag the image to pan.'
                 : tool === 'Crop'
                   ? 'Drag the image to position it on white. Drag the outline to move the crop or the handles to resize it.'
-                  : blurring
-                    ? 'Brush over an area to soften it. Use another stroke for more blur.'
-                    : clone
-                      ? heal
-                        ? 'Blend the sampled texture with local color and light.'
-                        : 'Copy the sampled pixels with a feathered edge.'
-                      : tool === 'Brush'
-                        ? mode === 'Smart Heal'
-                          ? 'Use a slightly larger tip than the area you want to remove.'
-                          : 'Paint with white to clean up small details.'
-                        : 'Drag to gently push pixels in the direction of your stroke.'}
+                  : tool === 'Adjust'
+                    ? 'Adjustments apply to the entire image. You can change them again after saving.'
+                    : blurring
+                      ? 'Brush over an area to soften it. Use another stroke for more blur.'
+                      : clone
+                        ? heal
+                          ? 'Blend the sampled texture with local color and light.'
+                          : 'Copy the sampled pixels with a feathered edge.'
+                        : tool === 'Brush'
+                          ? mode === 'Smart Heal'
+                            ? 'Use a slightly larger tip than the area you want to remove.'
+                            : 'Paint with white to clean up small details.'
+                          : 'Drag to gently push pixels in the direction of your stroke.'}
           </p>
           <div className="zoom">
             <small>View</small>
