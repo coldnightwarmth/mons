@@ -1242,3 +1242,76 @@ textarea {
     padding: 4px;
   }
 }
+
+.piece-flags {
+  display: grid;
+  gap: 6px;
+}
+.piece-flags label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 650;
+  font-size: 0.94rem;
+  width: fit-content;
+  padding-block: 4px;
+  cursor: pointer;
+}
+.piece-flags input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--ink);
+  margin: 0;
+  cursor: pointer;
+}
+.filters .data,
+.filters .wide,
+.filters .select,
+.filters .field {
+  min-width: 0;
+}
+.filters .data {
+  gap: 10px 13px;
+}
+.filters .field {
+  gap: 3px;
+}
+.filters select {
+  height: 37px;
+  text-overflow: ellipsis;
+}
+.chips button {
+  max-width: 100%;
+}
+.chips button span {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.bg-label {
+  display: block;
+  font-size: 0.77rem;
+}
+.tr .landscape-label {
+  grid-column: 2/-1;
+  color: #626269;
+  font-weight: 650;
+}
+@media (max-width: 670px) {
+  .tr .landscape-label {
+    grid-column: 1/-1;
+  }
+  .filters {
+    padding: 14px;
+    gap: 10px;
+  }
+  .filters .data {
+    gap: 8px;
+  }
+  .filters select {
+    font-size: 0.91rem;
+  }
+  .filters .field {
+    font-size: 0.82rem;
+  }
+}

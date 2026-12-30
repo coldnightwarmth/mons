@@ -59,14 +59,13 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
     box(last);
   }
   const pos = placement(size.w, size.h, crop);
-  const scaled = pos.factor < 1;
   const fullFrame = crop.w === size.w && crop.h === size.h;
   function changeScale(n: number) {
     if (!scaleGesture.current) {
       record(snapshot());
       scaleGesture.current = true;
     }
-    const ratio = 1 - n / 100;
+    const ratio = 1 + n / 100;
     const mx = (size.w * ratio) / 2,
       my = (size.h * ratio) / 2;
     box({ ...crop, scale: n, dx: clamp(crop.dx || 0, -mx, mx), dy: clamp(crop.dy || 0, -my, my) });
@@ -167,7 +166,7 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
     const action = hand
       ? 'pan'
       : tool === 'Crop'
-        ? (e.target as HTMLElement).dataset.handle || (scaled && fullFrame ? 'position' : 'move')
+        ? (e.target as HTMLElement).dataset.handle || (e.shiftKey && !fullFrame ? 'move' : 'position')
         : tool;
     if (action === 'Brush' || action === 'Liquify') {
       const r = canvas.current!.getBoundingClientRect();
@@ -211,8 +210,9 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
       if (p.x !== g.last.x || p.y !== g.last.y) paint(context(), g.last, p, diameter / 2, soft);
     } else if (g.action === 'Liquify') push(context(), g.last, p, diameter / 2, strength / 100);
     else if (g.action === 'position') {
-      const mx = (size.w - pos.width) / 2,
-        my = (size.h - pos.height) / 2;
+      // The source can pass any edge of the white canvas, including at 100%.
+      const mx = (size.w + pos.width) / 2,
+        my = (size.h + pos.height) / 2;
       box({
         ...g.box,
         dx: clamp((g.box.dx || 0) + dx / scale, -mx, mx),
@@ -328,17 +328,19 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
               if (cursor.current) cursor.current.style.display = 'none';
             }}
           >
-            <canvas
-              aria-label="Image canvas"
-              ref={canvas}
-              style={{
-                position: 'absolute',
-                width: pos.width * scale,
-                height: pos.height * scale,
-                top: pos.y * scale,
-                left: pos.x * scale,
-              }}
-            />
+            <div className="source-clip">
+              <canvas
+                aria-label="Image canvas"
+                ref={canvas}
+                style={{
+                  position: 'absolute',
+                  width: pos.width * scale,
+                  height: pos.height * scale,
+                  top: pos.y * scale,
+                  left: pos.x * scale,
+                }}
+              />
+            </div>
             <div
               className={'cropbox ' + (tool === 'Crop' && !hand ? 'adjust' : '')}
               style={{
@@ -348,6 +350,17 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
                 height: crop.h * scale,
               }}
             >
+              {tool === 'Crop' &&
+                !hand &&
+                !fullFrame &&
+                ['top', 'bottom', 'left', 'right'].map((edge) => (
+                  <span
+                    className={'crop-edge ' + edge}
+                    key={edge}
+                    data-handle="move"
+                    title="Move crop frame"
+                  />
+                ))}
               {tool === 'Crop' &&
                 !hand &&
                 handles.map((h) => (
@@ -492,9 +505,7 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
             {hand
               ? 'Drag the image to pan.'
               : tool === 'Crop'
-                ? scaled && fullFrame
-                  ? 'Drag to position the image on the white canvas. Use the corners to crop.'
-                  : 'Crop evenly with the slider or drag the handles. Reduce image scale to add white space.'
+                ? 'Drag the image to position it on white. Drag the outline to move the crop or the handles to resize it.'
                 : tool === 'Brush'
                   ? 'Paint with white to clean up small details.'
                   : 'Drag to gently push pixels in the direction of your stroke.'}

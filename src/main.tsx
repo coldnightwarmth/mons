@@ -15,18 +15,32 @@ import {
   Check,
   LockKeyhole,
   MessageSquare,
+  Mountain,
+  Layers,
+  Shuffle,
 } from 'lucide-react';
 import { Brand, Share, Add, Favorite, Select } from './ui';
 import { Art } from './media';
 import Details from './details';
 import DownloadAll from './download-all';
-import { traits, fields, labels, tag, type Trait, type Mon } from './model';
+import { traits, fields, labels, tag, traitValue, hasBackground, type Trait, type Mon } from './model';
 import { hasInvite, inviteKey, useGallery } from './sync';
 import './style.css';
 
-type Sort = 'id' | 'name' | Trait | 'rev';
-const options: Sort[] = ['id', 'name', ...fields, 'rev'];
-const defaults = { type: '', material: '', personality: '', brilliance: '', name: '', image: '' };
+type Sort = 'id' | 'name' | Trait | 'rev' | 'random';
+const options: Sort[] = ['id', 'name', ...fields, 'rev', 'random'];
+const defaults = {
+  type: '',
+  material: '',
+  personality: '',
+  brilliance: '',
+  name: '',
+  image: '',
+  note: '',
+  kind: '',
+  background: '',
+};
+const filterLabels = { ...labels, note: 'Note', kind: 'Kind', image: 'Image' };
 function Locked({ invalid = false }) {
   const [value, set] = useState(''),
     [err, error] = useState(invalid);
@@ -75,6 +89,7 @@ function Gallery() {
     [stars, star] = useState(false);
   const [sort, order] = useState<Sort>('id'),
     [desc, reverse] = useState(false);
+  const [ranks, shuffle] = useState(new Map<number, number>());
   const [view, changeView] = useState(localStorage.getItem('mons-view') || 'grid');
   const [open, popup] = useState(''),
     [selected, pick] = useState<number | null>(null);
@@ -99,21 +114,43 @@ function Gallery() {
   const entries = Object.entries(filters).filter(([, v]) => v);
   const q = query.trim().toLowerCase();
   const all = Array.from(list.values());
+  const bodies = new Map<number, string[]>();
+  const frequencies = new Map<string, number>();
+  for (const n of notes) {
+    if (!bodies.has(n.mon)) bodies.set(n.mon, []);
+    bodies.get(n.mon)!.push(n.body);
+    frequencies.set(n.body, (frequencies.get(n.body) || 0) + 1);
+  }
+  const noteOptions = [...frequencies.keys()].sort(
+    (a, b) => frequencies.get(b)! - frequencies.get(a)! || a.localeCompare(b),
+  );
   const visible = all
     .filter(
       (m) =>
         (!stars || m.starred) &&
         (!q ||
-          [m.name, tag(m.id), m.file, ...fields.map((f) => m[f])].some((s) =>
-            s.toLowerCase().includes(q),
-          )) &&
-        fields.every((f) => !filters[f] || (filters[f] === '-' ? !m[f] : filters[f] === m[f])) &&
+          [
+            m.name,
+            tag(m.id),
+            m.file,
+            ...fields.map((f) => traitValue(m, f)),
+            ...(bodies.get(m.id) || []),
+            m.landscape ? 'Landscape' : '',
+            hasBackground(m) ? 'Background' : '',
+          ].some((s) => s.toLowerCase().includes(q))) &&
+        (!filters.note || bodies.get(m.id)?.includes(filters.note)) &&
+        (!filters.kind || (filters.kind === 'Landscape') === !!m.landscape) &&
+        (!filters.background || (!m.landscape && (filters.background === 'True') === hasBackground(m))) &&
+        fields.every(
+          (f) => !filters[f] || (!m.landscape && (filters[f] === '-' ? !m[f] : filters[f] === m[f])),
+        ) &&
         (!filters.name || (filters.name === 'Named') === !!m.name.trim()) &&
         (!filters.image || (filters.image === 'Edited') === !!m.edit),
     )
     .sort((a, b) => {
-      const x = a[sort],
-        y = b[sort];
+      if (sort === 'random') return (ranks.get(a.id) ?? 1) - (ranks.get(b.id) ?? 1) || a.id - b.id;
+      const x = sort in traits ? traitValue(a, sort as Trait) : a[sort],
+        y = sort in traits ? traitValue(b, sort as Trait) : b[sort];
       if (!x !== !y) return !x ? 1 : -1;
       const d =
         typeof x === 'number'
@@ -213,17 +250,57 @@ function Gallery() {
                   </button>
                 </div>
                 <div className="data">
-                  {fields.map((f) => (
+                  {noteOptions.length > 0 && (
+                    <div className="wide">
+                      <Select
+                        title="Note"
+                        value={filters.note}
+                        options={noteOptions}
+                        prompt="All"
+                        onChange={(note) => filter({ ...filters, note })}
+                      />
+                    </div>
+                  )}
+                  <Select
+                    title="Kind"
+                    value={filters.kind}
+                    prompt="All"
+                    options={['Mon', 'Landscape']}
+                    onChange={(kind) =>
+                      filter(
+                        kind === 'Landscape'
+                          ? {
+                              ...defaults,
+                              kind,
+                              note: filters.note,
+                              name: filters.name,
+                              image: filters.image,
+                            }
+                          : { ...filters, kind },
+                      )
+                    }
+                  />
+                  {filters.kind !== 'Landscape' && (
                     <Select
-                      key={f}
-                      title={labels[f]}
-                      value={filters[f]}
+                      title="Background"
+                      value={filters.background}
                       prompt="All"
-                      empty="Unassigned"
-                      options={traits[f]}
-                      onChange={(v) => filter({ ...filters, [f]: v })}
+                      options={['True', 'False']}
+                      onChange={(background) => filter({ ...filters, background })}
                     />
-                  ))}
+                  )}
+                  {filters.kind !== 'Landscape' &&
+                    fields.map((f) => (
+                      <Select
+                        key={f}
+                        title={labels[f]}
+                        value={filters[f]}
+                        prompt="All"
+                        empty="Unassigned"
+                        options={traits[f]}
+                        onChange={(v) => filter({ ...filters, [f]: v })}
+                      />
+                    ))}
                   <Select
                     title="Name"
                     value={filters.name}
@@ -265,7 +342,13 @@ function Gallery() {
               className={open === 'sort' ? 'lilac' : ''}
               onClick={() => toggle('sort')}
             >
-              {desc ? <ArrowDownWideNarrow size={18} /> : <ArrowUpNarrowWide size={18} />}
+              {sort === 'random' ? (
+                <Shuffle size={18} />
+              ) : desc ? (
+                <ArrowDownWideNarrow size={18} />
+              ) : (
+                <ArrowUpNarrowWide size={18} />
+              )}
               <span>{labels[sort]}</span>
               <ChevronDown size={16} />
             </button>
@@ -276,28 +359,30 @@ function Gallery() {
                   <button
                     key={s}
                     onClick={() => {
+                      if (s === 'random') shuffle(new Map(all.map((m) => [m.id, Math.random()])));
                       order(s);
                       reverse(s === 'rev');
                       popup('');
                     }}
                   >
                     {labels[s]}
-                    {sort === s && <Check size={16} />}
+                    {sort === s && (s === 'random' ? <Shuffle size={16} /> : <Check size={16} />)}
                   </button>
                 ))}
-                <hr />
-                {['Ascending', 'Descending'].map((v, i) => (
-                  <button
-                    key={v}
-                    onClick={() => {
-                      reverse(!!i);
-                      popup('');
-                    }}
-                  >
-                    {v}
-                    {desc === !!i && <Check size={16} />}
-                  </button>
-                ))}
+                {sort !== 'random' && <hr />}
+                {sort !== 'random' &&
+                  ['Ascending', 'Descending'].map((v, i) => (
+                    <button
+                      key={v}
+                      onClick={() => {
+                        reverse(!!i);
+                        popup('');
+                      }}
+                    >
+                      {v}
+                      {desc === !!i && <Check size={16} />}
+                    </button>
+                  ))}
               </section>
             )}
           </div>
@@ -324,7 +409,9 @@ function Gallery() {
           <div className="chips">
             {entries.map(([k, v]) => (
               <button key={k} onClick={() => filter({ ...filters, [k]: '' })}>
-                {labels[k as Trait] || 'Image'} · {v === '-' ? 'Unassigned' : v}
+                <span>
+                  {filterLabels[k as keyof typeof defaults]} · {v === '-' && k !== 'note' ? 'Unassigned' : v}
+                </span>
                 <X size={15} />
               </button>
             ))}
@@ -363,6 +450,8 @@ function Gallery() {
                   <span className="code">
                     {tag(m.id)}
                     {noted.has(m.id) && <MessageSquare size={14} />}
+                    {!!m.landscape && <Mountain aria-label="Landscape" size={15} />}
+                    {hasBackground(m) && <Layers aria-label="Background" size={14} />}
                   </span>
                   {m.name && <span className="name">{m.name}</span>}
                 </button>
@@ -386,13 +475,20 @@ function Gallery() {
                     <span>
                       <b>{m.name}</b>
                       <span className="mono">{tag(m.id)}</span>
+                      {hasBackground(m) && <small className="bg-label">Background</small>}
                     </span>
                   </span>
-                  {fields.map((f) => (
-                    <span data-title={labels[f]} key={f}>
-                      {m[f] || '—'}
+                  {m.landscape ? (
+                    <span className="landscape-label" data-title="Kind">
+                      Landscape
                     </span>
-                  ))}
+                  ) : (
+                    fields.map((f) => (
+                      <span data-title={labels[f]} key={f}>
+                        {m[f] || '—'}
+                      </span>
+                    ))
+                  )}
                 </button>
                 <Favorite m={m} />
               </div>

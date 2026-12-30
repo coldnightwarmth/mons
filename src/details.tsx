@@ -135,16 +135,37 @@ export default function Details({
               }}
             />
           </label>
-          {fields.map((f) => (
-            <Select
-              key={f}
-              title={labels[f]}
-              value={m[f]}
-              options={traits[f]}
-              prompt="Select…"
-              onChange={(v) => edit(m, f, v)}
-            />
-          ))}
+          {!m.landscape &&
+            fields.map((f) => (
+              <Select
+                key={f}
+                title={labels[f]}
+                value={m[f]}
+                options={traits[f]}
+                prompt="Select…"
+                onChange={(v) => edit(m, f, v)}
+              />
+            ))}
+          <div className="piece-flags wide">
+            {!m.landscape && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={!!m.background}
+                  onChange={(e) => edit(m, 'background', Number(e.target.checked))}
+                />
+                Background
+              </label>
+            )}
+            <label>
+              <input
+                type="checkbox"
+                checked={!!m.landscape}
+                onChange={(e) => edit(m, 'landscape', Number(e.target.checked))}
+              />
+              Landscape
+            </label>
+          </div>
         </div>
         <div className="notes">
           <h3>

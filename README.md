@@ -5,9 +5,13 @@
 ## Curating
 
 - Click any Mon to edit its name and traits. Fields autosave independently. Stars and notes are shared. The optional display name for notes is self-reported.
-- Use **Uniform crop** to trim around the center of the current frame. It keeps the current proportions in Square and Free mode. Use the handles to change the frame or drag it to move the center. Reduce **Image scale** to add white space. With the full frame selected, drag the smaller image into position. **View** zoom changes only the editor view.
+- Use **Uniform crop** to trim around the center of the current frame. It keeps the current proportions in Square and Free mode. Drag anywhere inside the frame to move the artwork, including at 100% scale. Exposed areas stay white in previews and downloads. Drag the frame outline or hold Shift while dragging to move the crop itself. The handles resize it. Reduce **Image scale** to add more white space. **View** zoom changes only the editor view.
 - The white brush has solid and soft edges. Liquify pushes pixels along a drag. Undo and redo work throughout the editing session. **Save image** updates the shared result. **Restore** returns to the original upload.
 - Download exports the current crop as a PNG. Gallery thumbnails use the same crop and scale. Batch uploads are available under **Add mons**.
+
+**Filters → Note** selects an exact shared note. Search also looks for text inside notes. **Kind** separates landscapes from Mons, and **Background** filters Mons with or without that trait. Choose **Sort by → Random** to shuffle. Filtering and opening items keep that order until you select Random again or switch sorting.
+
+Check **Background** to add the attribute `{"trait_type":"Background","value":"True"}`. **Landscape** leaves only Name active. Prior Mon traits stay available if you switch back and are omitted from landscape searches, comparisons, and exports. The landscape flag is stored under `properties.landscape` in the ZIP and the collection fields are preserved.
 
 The header download icon exports all saved images, even when the grid is filtered. Each PNG has a matching record in the ZIP's `json/` directory. For example, `json/Mons-Gen3-001.json` refers to `../Mons-Gen3-001.png`. The record uses the 111k numbering, collection, attribute and property conventions. Assigned Mon names and traits appear as attributes. Empty fields stay empty under `properties.mon`. Private notes, star flags and access links are excluded.
 
@@ -26,6 +30,8 @@ To rebuild with Node 24, use `node scripts/compare.mjs work/compare private/mani
 ## Development
 
 Use Node 24 and run `npm ci`. Create a local-only `.dev.vars` with `LOCAL=true` and `INVITE` set to a new 32-byte random base64url value. Initialize the local database once with `npx wrangler d1 execute DB --local --file worker/schema.sql`. Run `npm run api` and `npm run dev` in separate terminals. Open the local Vite URL under `/mons/` and paste the local invite value.
+
+If upgrading an existing gallery that lacks the two flags, apply `worker/migrations/0001_piece_flags.sql` to D1 once before deploying. Fresh installations already have both columns in `worker/schema.sql`.
 
 Run `npm run build` for a type check and production bundle. GitHub Pages serves `docs/` on main. Commit the rebuilt directory with frontend changes. The Worker deploys separately via `npm run deploy:api`. The live Worker secret is set with `npx wrangler secret put INVITE`. Rotating it revokes the previous shared link. Never set the production credential in a Vite variable.
 

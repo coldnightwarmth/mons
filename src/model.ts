@@ -56,14 +56,17 @@ export const traits = {
 };
 export type Trait = keyof typeof traits;
 export const fields = Object.keys(traits) as Trait[];
-export type Field = Trait | 'name' | 'starred';
+export type Field = Trait | 'name' | 'starred' | 'landscape' | 'background';
 export const labels = {
   name: 'Name',
   type: 'Type',
   material: 'Material',
   personality: 'Personality',
   brilliance: 'GAN Brilliance',
+  background: 'Background',
+  landscape: 'Landscape',
   starred: 'Starred',
+  random: 'Random',
   id: 'Mon ID',
   rev: 'Last edited',
 };
@@ -78,9 +81,15 @@ export type Mon = {
   personality: string;
   brilliance: string;
   starred: number;
+  background: number;
+  landscape: number;
   edit: string;
   crop: string;
 };
+// Landscape mode keeps the Mon settings dormant so switching back is reversible.
+export const hasBackground = (m: Mon) => !m.landscape && !!m.background;
+export const traitValue = (m: Mon, key: Trait) => (m.landscape ? '' : m[key]);
+
 export type Note = { id: number; mon: number; created: number; author: string; body: string };
 export type Box = {
   x: number;

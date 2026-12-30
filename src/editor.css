@@ -369,3 +369,48 @@
     margin: 0;
   }
 }
+
+.source-clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #fff;
+  pointer-events: none;
+}
+.paper.cut,
+.paper.cut .cropbox.adjust {
+  cursor: grab;
+}
+.paper.cut:active,
+.paper.cut:active .cropbox.adjust {
+  cursor: grabbing;
+}
+.crop-edge {
+  position: absolute;
+  cursor: move;
+  touch-action: none;
+}
+.crop-edge.top,
+.crop-edge.bottom {
+  left: 0;
+  right: 0;
+  height: 14px;
+}
+.crop-edge.left,
+.crop-edge.right {
+  top: 0;
+  bottom: 0;
+  width: 14px;
+}
+.crop-edge.top {
+  top: -7px;
+}
+.crop-edge.bottom {
+  bottom: -7px;
+}
+.crop-edge.left {
+  left: -7px;
+}
+.crop-edge.right {
+  right: -7px;
+}

@@ -15,12 +15,8 @@ const exists = async (id: number) =>
 export async function GET(req: Request) {
   const q = new URL(req.url).searchParams;
   const [mons, notes] = await env.DB.batch([
-    env.DB.prepare('SELECT * FROM mons WHERE rev>? ORDER BY rev LIMIT 400').bind(
-      Number(q.get('rev')) || 0,
-    ),
-    env.DB.prepare('SELECT * FROM notes WHERE id>? ORDER BY id LIMIT 400').bind(
-      Number(q.get('note')) || 0,
-    ),
+    env.DB.prepare('SELECT * FROM mons WHERE rev>? ORDER BY rev LIMIT 400').bind(Number(q.get('rev')) || 0),
+    env.DB.prepare('SELECT * FROM notes WHERE id>? ORDER BY id LIMIT 400').bind(Number(q.get('note')) || 0),
   ]);
   return reply({
     mons: mons.results,
@@ -53,7 +49,7 @@ async function save(id: number, key: string, value: string | number, prev: strin
   );
 }
 function validTrait(key: string, v: unknown) {
-  if (key === 'starred') return v === 0 || v === 1;
+  if (key === 'starred' || key === 'background' || key === 'landscape') return v === 0 || v === 1;
   if (typeof v !== 'string') return false;
   if (key === 'name') return v.length <= 100;
   return Object.hasOwn(traits, key) && (!v || traits[key as Trait].includes(v));
@@ -109,6 +105,17 @@ async function upload(req: Request) {
       return fail('Invalid image scale.');
     crop = JSON.stringify({ x, y, w, h, scale, dx, dy });
   }
+  const note = String(form.get('note') || '').trim();
+  const background = Number(form.get('background') ?? 0);
+  const landscape = Number(form.get('landscape') ?? 0);
+  if (
+    mode === 'add' &&
+    (note.length > 2000 ||
+      !validTrait('landscape', landscape) ||
+      !validTrait('background', background) ||
+      (background && landscape))
+  )
+    return fail('Invalid initial traits or note.');
   const key = crypto.randomUUID();
   const put = async (k: string, f: File, contentType: string) =>
     env.BUCKET.put(k, await f.arrayBuffer(), { httpMetadata: { contentType } });
@@ -118,12 +125,18 @@ async function upload(req: Request) {
     if (result.status === 409) await env.BUCKET.delete([key, key + '.thumb']);
     return result;
   }
-  const mon = await env.DB.prepare(
-    'INSERT INTO mons(rev,file,source) VALUES (' + nextRev + ',?,?) RETURNING *',
-  )
-    .bind(file.name.slice(0, 255), key)
-    .first<Mon>();
-  return reply({ mon });
+  const insert = env.DB.prepare(
+    'INSERT INTO mons(rev,file,source,background,landscape) VALUES (' + nextRev + ',?,?,?,?) RETURNING *',
+  ).bind(file.name.slice(0, 255), key, background, landscape);
+  if (!note) return reply({ mon: await insert.first<Mon>() });
+  // A new piece and its import note become visible together, even across a reconnect.
+  const [pieces, notes] = await env.DB.batch([
+    insert,
+    env.DB.prepare(
+      'INSERT INTO notes(mon,body,author,created) SELECT id,?,?,? FROM mons WHERE source=? RETURNING *',
+    ).bind(note, 'Curator', Date.now(), key),
+  ]);
+  return reply({ mon: pieces.results[0], note: notes.results[0] });
 }
 
 export async function POST(req: Request) {

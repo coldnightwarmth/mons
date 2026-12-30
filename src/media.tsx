@@ -70,7 +70,7 @@ export function cropped(src: HTMLCanvasElement | ImageBitmap, box?: Box, max = I
   const ctx = canvas.getContext('2d')!;
   ctx.imageSmoothingQuality = 'high';
   const pos = placement(src.width, src.height, box);
-  if (pos.factor < 1) {
+  if (pos.factor < 1 || pos.x !== 0 || pos.y !== 0) {
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }

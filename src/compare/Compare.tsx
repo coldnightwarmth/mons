@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { ArrowUpRight, Columns2 } from 'lucide-react';
-import { fields, fileKey, labels, tag, type Mon } from '../model';
+import { fields, fileKey, hasBackground, labels, tag, type Mon } from '../model';
 import { Art } from '../media';
 import { Close, Modal } from '../ui';
 import { preview, search, type Reference } from './search';
 import './compare.css';
 
 function Traits({ traits }: { traits: Record<string, string> }) {
-  const rows = [...fields.map((f) => labels[f]), 'Unique', 'Animation'];
+  const rows = [...fields.map((f) => labels[f]), 'Unique', 'Animation', 'Background'];
   return (
     <dl className="match-traits">
       {rows.map((label) => {
@@ -141,9 +141,17 @@ export default function Compare({ m, close }: { m: Mon; close: () => void }) {
           <div className="current-info">
             <div className="match-generation">
               GEN 3 <span>{tag(m.id)}</span>
+              {!!m.landscape && <span>Landscape</span>}
             </div>
             {m.name && <h3>{m.name}</h3>}
-            <Traits traits={Object.fromEntries(fields.map((f) => [labels[f], m[f] || '—']))} />
+            {!m.landscape && (
+              <Traits
+                traits={{
+                  ...Object.fromEntries(fields.map((f) => [labels[f], m[f] || '—'])),
+                  ...(hasBackground(m) ? { Background: 'True' } : {}),
+                }}
+              />
+            )}
           </div>
         </section>
         <Matches key={key} imageKey={key} />
