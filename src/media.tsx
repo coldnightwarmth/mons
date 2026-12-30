@@ -76,8 +76,8 @@ export function cropped(src: HTMLCanvasElement | ImageBitmap, box?: Box, max = I
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
   const filter = toneFilter(box?.tone);
-  if (filter !== 'none' && box?.tone) {
-    if ('filter' in ctx) ctx.filter = filter;
+  if (box?.tone && (filter !== 'none' || box.tone.curve)) {
+    if (!box.tone.curve && 'filter' in ctx) ctx.filter = filter;
     else {
       const layer = document.createElement('canvas');
       layer.width = src.width;

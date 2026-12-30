@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, type PointerEvent as PE } from 'react';
+import { useEffect, useId, useState, useRef, type PointerEvent as PE } from 'react';
 import { Undo2, Redo2, Hand, Check, Minus, Plus, RotateCcw, Download } from 'lucide-react';
 import { fileKey, tag, placement, type Mon, type Tool, type Box } from './model';
 import { artwork, post } from './sync';
@@ -7,6 +7,7 @@ import { tools, icons, Close, Modal } from './ui';
 import { clamp, paint, push, cropChange, cropRange, uniformCrop, type Point } from './painting';
 import { blurStroke, cloneStroke, selectionStroke, type PixelStroke } from './strokes';
 import { controls, neutral, toneFilter, type Tone } from './tone';
+import { Curves, CurveFilter } from './curves';
 import './editor.css';
 
 const brushes = ['Solid', 'Soft', 'Clone', 'Smart Heal'] as const;
@@ -64,12 +65,17 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
   const [history, update] = useState([0, 0]);
   const adjusting = useRef<keyof Tone | null>(null);
   const tone = crop.tone ?? neutral;
-  function changeTone(k: keyof Tone, value: number) {
+  const curveId = useId();
+  const filter = toneFilter(tone);
+  const previewFilter = tone.curve
+    ? 'url(#' + curveId + ')' + (filter === 'none' ? '' : ' ' + filter)
+    : filter;
+  function changeTone<K extends keyof Tone>(k: K, value: Tone[K]) {
     if (adjusting.current !== k) record(snapshot());
     adjusting.current = k;
     showBefore(false);
     const next = { ...tone, [k]: value };
-    box({ ...crop, tone: toneFilter(next) === 'none' ? undefined : next });
+    box({ ...crop, tone: !next.curve && toneFilter(next) === 'none' ? undefined : next });
   }
   const endAdjust = () => {
     adjusting.current = null;
@@ -467,7 +473,8 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
                   left: pos.x * scale,
                 }}
               >
-                <canvas aria-label="Image canvas" ref={canvas} style={{ filter: toneFilter(crop.tone) }} />
+                {tone.curve && <CurveFilter id={curveId} points={tone.curve} />}
+                <canvas aria-label="Image canvas" ref={canvas} style={{ filter: previewFilter }} />
                 <canvas
                   ref={baseline}
                   className="before-layer"
@@ -651,10 +658,18 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
                     </label>
                   );
                 })}
+                <Curves
+                  source={canvas}
+                  disabled={loading || busy}
+                  points={tone.curve}
+                  onChange={(curve) => changeTone('curve', curve)}
+                  end={endAdjust}
+                />
                 <button
                   className="linkbtn"
                   disabled={loading || busy || !crop.tone}
                   onClick={() => {
+                    endAdjust();
                     record(snapshot());
                     showBefore(false);
                     box({ ...crop, tone: undefined });
@@ -771,7 +786,7 @@ export default function Editor({ mon, initial, close }: { mon: Mon; initial: Too
                 : tool === 'Crop'
                   ? 'Drag the image to position it on white. Drag the outline to move the crop or the handles to resize it.'
                   : tool === 'Adjust'
-                    ? 'Adjustments apply to the entire image. You can change them again after saving.'
+                    ? 'Lift the curve to brighten tones or lower it to darken them.'
                     : blurring
                       ? 'Brush over an area to soften it. Use another stroke for more blur.'
                       : clone

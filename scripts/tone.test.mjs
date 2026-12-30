@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { adjustPixels, isTone, neutral, toneFilter } from '../src/tone.ts';
+import { adjustPixels, curveTable, straight, isTone, neutral, toneFilter } from '../src/tone.ts';
 import { uniformCrop } from '../src/painting.ts';
 
 test('Adjustment values are bounded and survive a change of framing', () => {
@@ -34,4 +34,77 @@ test('Color rendering preserves alpha, supports full desaturation and resets to 
   assert.equal(r, g);
   assert.equal(g, b);
   assert.equal(a, 37);
+});
+
+test('A curve uses bounded integer pairs with ordered inputs covering black through white', () => {
+  assert(
+    isTone({
+      ...neutral,
+      curve: [
+        [0, 20],
+        [70, 221],
+        [255, 214],
+      ],
+    }),
+  );
+  for (const curve of [
+    null,
+    [],
+    [
+      [0, 0],
+      [255, 256],
+    ],
+    [
+      [0, 0],
+      [0, 99],
+      [255, 255],
+    ],
+    [
+      [1, 0],
+      [255, 255],
+    ],
+    [
+      [0, 1],
+      [70, 29.5],
+      [255, 120],
+    ],
+    [
+      [0, 0],
+      [170, 160],
+      [70, 30],
+      [255, 255],
+    ],
+    [
+      [0, 0],
+      [254, 255],
+    ],
+  ]) {
+    assert(!isTone({ ...neutral, curve }));
+  }
+});
+
+test('The RGB curve passes through each point without overshoot and preserves transparency', () => {
+  const points = [
+    [0, 8],
+    [52, 59],
+    [69, 149],
+    [99, 149],
+    [156, 57],
+    [255, 249],
+  ];
+  const table = curveTable(points);
+  for (const [x, y] of points) assert.equal(table[x], y);
+  for (let n = 1; n < points.length; n++) {
+    const [from, start] = points[n - 1],
+      [to, finish] = points[n];
+    for (let x = from; x <= to; x++)
+      assert(table[x] >= Math.min(start, finish) && table[x] <= Math.max(start, finish));
+  }
+  assert(curveTable(straight).every((v, i) => v === i));
+  const pixel = new Uint8ClampedArray([52, 69, 255, 32]);
+  adjustPixels(pixel, { ...neutral, curve: points });
+  assert.deepEqual([...pixel], [59, 149, 249, 32]);
+  adjustPixels(pixel, { ...neutral, curve: points, saturation: -100 });
+  assert.equal(pixel[0], pixel[2]);
+  assert.equal(pixel[3], 32);
 });
