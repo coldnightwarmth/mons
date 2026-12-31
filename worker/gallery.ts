@@ -16,7 +16,11 @@ const exists = async (id: number) =>
 export async function GET(req: Request) {
   const q = new URL(req.url).searchParams;
   const [mons, notes] = await env.DB.batch([
-    env.DB.prepare('SELECT * FROM mons WHERE rev>? ORDER BY rev LIMIT 400').bind(Number(q.get('rev')) || 0),
+    env.DB.prepare(
+      `SELECT m.*, s.color, s.closeness FROM mons m
+       LEFT JOIN gallery_sort_v1 s ON s.image=COALESCE(NULLIF(m.edit,''),m.source)
+       WHERE m.rev>? ORDER BY m.rev LIMIT 400`,
+    ).bind(Number(q.get('rev')) || 0),
     env.DB.prepare('SELECT * FROM notes WHERE id>? ORDER BY id LIMIT 400').bind(Number(q.get('note')) || 0),
   ]);
   return reply({

@@ -104,6 +104,9 @@ export type Mon = {
   landscape: number;
   edit: string;
   crop: string;
+  // Read-only sort values for the current image version, outside the trait metadata.
+  color?: number | null;
+  closeness?: number | null;
 };
 // Landscape mode keeps the Mon settings dormant so switching back is reversible.
 export const hasBackground = (m: Mon) => !m.landscape && !!m.background;

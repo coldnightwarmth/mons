@@ -1,5 +1,5 @@
 import { useEffect, useState, useReducer } from 'react';
-import { type Mon, type Note, type Field, tag, labels } from './model';
+import { type Mon, type Note, type Field, fileKey, tag, labels } from './model';
 
 const server = import.meta.env.DEV
   ? 'http://127.0.0.1:8787'
@@ -74,7 +74,16 @@ const pending = new Map<string, Pending>();
 let changed = () => {};
 let writes = 0;
 function merge(m?: Mon) {
-  if (m && m.rev > (mons.get(m.id)?.rev || 0)) mons.set(m.id, m);
+  if (!m) return;
+  const prev = mons.get(m.id);
+  if (prev && prev.rev > m.rev) return;
+  // Write replies omit the joined sort columns. Keep them across trait edits,
+  // and allow the sync read of the same revision to fill them after undo.
+  if (prev && fileKey(prev) === fileKey(m)) {
+    m.color ??= prev.color;
+    m.closeness ??= prev.closeness;
+  }
+  mons.set(m.id, m);
 }
 export async function post(data: FormData | object) {
   writes++;

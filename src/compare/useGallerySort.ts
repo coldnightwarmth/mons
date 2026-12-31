@@ -4,11 +4,13 @@ import { comparisonIndex, search } from './search';
 import { closeness } from './visual';
 import { galleryColors } from './gen3';
 
-// Only the sort needs all the scores. Use immutable image keys so trait edits
-// and search changes don't restart analysis or attach stale scores to new art.
+// Most images arrive already scored. Only analyze newly saved versions that
+// are missing the requested value. Filters and trait edits don't restart jobs.
 export function useGallerySort(list: Map<number, Mon>, mode: 'color' | 'closeness' | undefined) {
   const versions = mode
-    ? Array.from(list.values(), (m) => fileKey(m))
+    ? Array.from(list.values())
+        .filter((m) => m[mode] == null)
+        .map((m) => fileKey(m))
         .sort()
         .join(',')
     : '';
@@ -57,7 +59,7 @@ export function useGallerySort(list: Map<number, Mon>, mode: 'color' | 'closenes
     });
     return () => controller.abort();
   }, [versions, mode, attempt]);
-  const score = (m: Mon) => scores?.get(fileKey(m));
+  const score = (m: Mon) => (mode ? m[mode] ?? scores?.get(fileKey(m)) : undefined);
   const remaining = mode ? Array.from(list.values()).filter((m) => score(m) === undefined).length : 0;
   return { score, remaining, failed, retry: () => retry((n) => n + 1) };
 }

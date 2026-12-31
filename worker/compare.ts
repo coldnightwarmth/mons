@@ -1,5 +1,6 @@
 import type { Env } from './index';
-import { stride } from '../src/compare/visual';
+import { closeness, splitFeatures, stride } from '../src/compare/visual';
+import { spectrum } from '../src/compare/gallery';
 
 type Result = { ids: number[]; percentages: number[] };
 type CatalogIndex = {
@@ -7,10 +8,31 @@ type CatalogIndex = {
   percentages?: Record<string, number[]>;
 };
 
-// The full gallery is private. Only request this index when sorting by color
-// or comparing within Gen 3. Old edits must never appear as extra candidates.
+// Cache only the first full-model result for each immutable image.
+async function saveSort(env: Env, key: string, field: 'color' | 'closeness', value: number) {
+  await env.DB.prepare(
+    `INSERT INTO gallery_sort_v1(image,${field}) VALUES (?,?)
+     ON CONFLICT(image) DO UPDATE SET ${field}=excluded.${field} WHERE ${field} IS NULL`,
+  )
+    .bind(key, value)
+    .run();
+}
+
+// A peer ranking depends on every current image, unlike the per-image sorts.
+// Fall back to vectors if any image has changed since the last full analysis.
 export async function galleryFeatures(req: Request, env: Env) {
   if (req.method === 'GET') {
+    if (new URL(req.url).searchParams.has('ranked')) {
+      const ranked = await env.DB.prepare(
+        `SELECT id,image,result FROM gallery_peers_v1
+         WHERE (SELECT COUNT(*) FROM mons)=(SELECT COUNT(*) FROM gallery_peers_v1)
+           AND NOT EXISTS (
+             SELECT id,COALESCE(NULLIF(edit,''),source) FROM mons
+             EXCEPT SELECT id,image FROM gallery_peers_v1
+           )`,
+      ).raw<[number, string, string]>();
+      if (ranked.length) return Response.json({ ranked });
+    }
     const rows = await env.DB.prepare(
       "SELECT f.image, f.vector FROM mons m JOIN gallery_features_v1 f ON f.image=COALESCE(NULLIF(m.edit, ''), m.source)",
     ).raw<[string, string]>();
@@ -43,7 +65,10 @@ export async function galleryFeatures(req: Request, env: Env) {
     (await env.DB.prepare('SELECT vector FROM gallery_features_v1 WHERE image=?')
       .bind(key)
       .first<string>('vector'));
-  return result ? Response.json(result) : new Response(null, { status: 404 });
+  if (!result) return new Response(null, { status: 404 });
+  const bytes = Int8Array.from(atob(result), (c) => c.charCodeAt(0));
+  await saveSort(env, key, 'color', spectrum(splitFeatures(bytes)[4]));
+  return Response.json(result);
 }
 
 // Share full-model results for uploads and edits made since the catalog build.
@@ -80,7 +105,10 @@ export async function cacheComparison(req: Request, env: Env) {
     (await env.DB.prepare('SELECT result FROM comparison_v1 WHERE image=?')
       .bind(key)
       .first<{ result: string }>());
-  return cached ? Response.json(JSON.parse(cached.result)) : new Response(null, { status: 404 });
+  if (!cached) return new Response(null, { status: 404 });
+  const data: Result = JSON.parse(cached.result);
+  await saveSort(env, key, 'closeness', closeness(data.percentages));
+  return Response.json(data);
 }
 
 // One private object per catalog artifact. Read only the requested thumbnail's

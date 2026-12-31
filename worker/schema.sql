@@ -27,6 +27,16 @@ CREATE TABLE gallery_features_v1 (
   image TEXT PRIMARY KEY,
   vector TEXT NOT NULL
 );
+CREATE TABLE gallery_sort_v1 (
+  image TEXT PRIMARY KEY,
+  color REAL,
+  closeness REAL
+);
+CREATE TABLE gallery_peers_v1 (
+  id INTEGER PRIMARY KEY,
+  image TEXT NOT NULL,
+  result TEXT NOT NULL
+);
 CREATE TABLE `notes` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`mon` integer NOT NULL,

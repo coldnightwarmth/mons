@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cropRange, uniformCrop } from '../src/painting.ts';
 import { encodeVector, rankGallery, spectrum } from '../src/compare/gallery.ts';
+import { sortCache } from './sort-cache.mjs';
 import {
   closeness,
   closest,
@@ -20,6 +21,23 @@ test('Gallery vectors retain signed model values across the shared cache', () =>
     Int8Array.from(atob(encoded), (s) => s.charCodeAt(0)),
     bytes,
   );
+});
+
+test('Precomputed sorts cover originals and edits, but peer rankings use only the current images', () => {
+  const mons = [
+    { id: 1, source: 'original-1', edit: '12345678-1234-1234-1234-123456789abc' },
+    { id: 2, source: 'original-2' },
+  ];
+  const keys = [mons[0].source, mons[0].edit, mons[1].source];
+  const scores = Object.fromEntries(keys.map((key, i) => [key, Array(6).fill(i * 25)]));
+  const vectors = new Map(keys.map((key) => [key, new Int8Array(stride).fill(1)]));
+  const sql = sortCache(mons, vectors, scores);
+  assert.equal(sql.match(/INSERT INTO gallery_sort_v1/g).length, 3);
+  assert.equal(sql.match(/INSERT INTO gallery_peers_v1/g).length, 2);
+  assert(sql.includes(`VALUES (1,'${mons[0].edit}','{"ids":[2],"percentages":[100],"score":100}'`));
+  assert(!sql.includes("VALUES (1,'original-1'"));
+  vectors.delete(mons[0].edit);
+  assert.throws(() => sortCache(mons, vectors, scores), /Missing features/);
 });
 
 test('Gen 3 matches exclude self, retain duplicate art and agree in both directions', () => {

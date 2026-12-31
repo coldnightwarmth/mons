@@ -7,6 +7,7 @@ import { strict as assert } from 'node:assert';
 import sharp from 'sharp';
 import * as ort from 'onnxruntime-web';
 import { features, frame, rankMatches, side, stride, splitFeatures } from '../src/compare/visual.ts';
+import { sortCache } from './sort-cache.mjs';
 
 const [root, manifest, thumbs] = process.argv.slice(2);
 const dir = join(root, 'data'),
@@ -96,6 +97,8 @@ if (!isMainThread) {
   }
   write(join(out, 'previews'), Buffer.concat(images));
   write(join(out, 'index'), JSON.stringify({ catalog, matches, percentages }));
+  const gallery = new Map(mons.map((m, i) => [m.edit || m.source, vectors[i + refs.length]]));
+  write(join(out, 'sort-cache.sql'), sortCache(mons, gallery, percentages));
   write(join(out, 'model'), read(model));
   console.log(
     'Indexed',
