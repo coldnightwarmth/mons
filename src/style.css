@@ -228,6 +228,7 @@ header {
   display: contents;
 }
 .search {
+  container-type: inline-size;
   width: clamp(176px, 14vw, 210px);
   min-width: 0;
   gap: 11px;
@@ -236,6 +237,7 @@ header {
 }
 .search input {
   min-width: 0;
+  text-overflow: ellipsis;
   flex: 1;
   outline: none;
   border: none;
@@ -245,6 +247,11 @@ header {
 }
 .search .flat {
   margin-right: -9px;
+}
+@container (max-width: 135px) {
+  .search > svg {
+    display: none;
+  }
 }
 ::placeholder {
   color: #76727f;
@@ -273,6 +280,9 @@ header {
 }
 .segments button + button {
   border-left: var(--line);
+}
+.toolbar .segments button:focus-visible {
+  outline-offset: -4px;
 }
 .segments button[aria-pressed='true'] {
   background: #e3e3e3;
@@ -345,7 +355,6 @@ hr {
 }
 .grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: clamp(16px, 1.55vw, 28px);
 }
 .card {
@@ -943,15 +952,12 @@ textarea {
 .fill {
   width: 100%;
 }
-@media (min-width: 1550px) {
-  .grid {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+@media (max-width: 1200px) {
+  .names-toggle span {
+    display: none;
   }
 }
 @media (max-width: 1120px) {
-  .grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
   .top {
     min-height: 80px;
   }
@@ -966,9 +972,6 @@ textarea {
   }
   .toolbar {
     gap: 11px;
-  }
-  .names-toggle span {
-    display: none;
   }
 }
 @media (max-width: 1030px) {
@@ -1030,9 +1033,6 @@ textarea {
   }
 }
 @media (max-width: 780px) {
-  .grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
   .sync span {
     display: none;
   }
@@ -1102,7 +1102,6 @@ textarea {
     height: 9px;
   }
   .grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 15px 13px;
   }
   .card {
@@ -1231,7 +1230,7 @@ textarea {
     padding: 23px;
   }
 }
-@media (min-width: 671px) and (max-width: 780px) {
+@media (min-width: 671px) and (max-width: 1030px) {
   .gallery-controls .popup-host > button {
     gap: 6px;
     padding-inline: 9px;
@@ -1240,19 +1239,28 @@ textarea {
     width: 35px;
   }
 }
-@media (max-width: 465px), (min-width: 671px) and (max-width: 860px) {
+@media (min-width: 671px) and (max-width: 780px) {
+  .toolbar {
+    gap: 7px;
+  }
+  .toolbar > :is(.starfilter, .names-toggle) {
+    padding-inline: 7px;
+  }
+  .search {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 465px), (min-width: 671px) and (max-width: 930px) {
   .sort > button span {
     display: none;
   }
 }
-@media (max-width: 350px) {
-  .search > svg {
-    display: none;
-  }
-}
 @media (max-width: 375px) {
+  .toolbar > :is(.starfilter, .names-toggle) {
+    padding-inline: 6px;
+  }
   .search {
-    padding-inline: 9px;
+    padding-inline: 7px;
     gap: 6px;
   }
   .search .flat {
@@ -1577,6 +1585,39 @@ textarea {
   .card .code {
     width: 46px;
     flex-wrap: wrap;
+  }
+}
+@container (max-width: 124px) {
+  .card .code {
+    left: 4px;
+    top: 6px;
+    width: 30px;
+    font-size: 0.66rem;
+    gap: 1px;
+  }
+  .card .curate .flat {
+    height: 26px;
+    min-width: 24px;
+  }
+  .card .curate img {
+    width: 18px;
+    height: 18px;
+  }
+  .card .star svg {
+    width: 16px;
+    height: 16px;
+  }
+  .tile-footer {
+    left: 3px;
+    gap: 1px;
+  }
+  .type-icon {
+    width: 16px;
+  }
+  .name,
+  .tile-score {
+    font-size: 0.68rem;
+    padding-inline: 1px;
   }
 }
 @media (max-width: 420px) {

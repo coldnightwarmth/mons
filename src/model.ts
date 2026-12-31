@@ -292,6 +292,19 @@ export function placement(w: number, h: number, b?: Box) {
   return { factor, x, y, width: w * factor, height: h * factor };
 }
 export type Tool = 'Crop' | 'Brush' | 'Liquify' | 'Adjust';
+
+// Keep the original column counts at normal zoom. Limit density so each
+// tile still has room for the ID, star and bomb, even on a phone.
+const gridLayouts = [
+  { width: 1550, base: 6, min: 2, max: 11 },
+  { width: 1121, base: 5, min: 2, max: 8 },
+  { width: 781, base: 4, min: 2, max: 6 },
+  { width: 671, base: 3, min: 1, max: 5 },
+  { width: 530, base: 2, min: 1, max: 4 },
+  { width: 0, base: 2, min: 1, max: 3 },
+] as const;
+export const gridLayout = (width: number) => gridLayouts.find((layout) => width >= layout.width)!;
+
 export const tag = (id: number) => '#' + String(id).padStart(3, '0');
 export const fileKey = (m: Mon, kind: 'full' | 'thumb' | 'original' = 'full') => {
   const key = (kind !== 'original' && m.edit) || m.source;

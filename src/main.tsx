@@ -11,6 +11,8 @@ import {
   ArrowUpNarrowWide,
   LayoutGrid,
   List,
+  ZoomIn,
+  ZoomOut,
   Link2,
   Plus,
   X,
@@ -36,6 +38,7 @@ import {
   isTrait,
   emptyFilters as defaults,
   filterGallery,
+  gridLayout,
   hasBackground,
   type Trait,
   type Mon,
@@ -46,6 +49,30 @@ import './style.css';
 type Sort = 'id' | 'name' | Trait | 'color' | 'closeness' | 'rev' | 'random';
 const options: Sort[] = ['id', 'name', ...traitFields, 'color', 'closeness', 'rev', 'random'];
 const filterLabels = { ...labels, status: 'Status', note: 'Note', kind: 'Kind', image: 'Image' };
+
+function useGridZoom() {
+  const [layout, setLayout] = useState(() => gridLayout(window.innerWidth));
+  const [offset, setOffset] = useState(() => {
+    const saved = Number(localStorage.getItem('mons-grid-offset'));
+    return Number.isInteger(saved) ? saved : 0;
+  });
+  useEffect(() => {
+    const resize = () => setLayout(gridLayout(window.innerWidth));
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, []);
+
+  // Keep zoom relative to the responsive default when the window changes size.
+  const { base, min, max } = layout;
+  const columns = Math.max(min, Math.min(max, base + offset));
+  const zoom = (step: number) => {
+    const next = columns - step - base;
+    localStorage.setItem('mons-grid-offset', String(next));
+    setOffset(next);
+  };
+  return { columns, min, max, zoom };
+}
+
 function Locked({ invalid = false }) {
   const [value, set] = useState(''),
     [err, error] = useState(invalid);
@@ -99,6 +126,7 @@ function Gallery() {
   const gallerySort = useGallerySort(list, byCloseness || sort === 'color' ? sort : undefined);
   const [ranks, shuffle] = useState(new Map<number, number>());
   const [view, changeView] = useState(localStorage.getItem('mons-view') || 'grid');
+  const grid = useGridZoom();
   const [showNames, setShowNames] = useState(() => {
     const saved = localStorage.getItem('mons-show-names');
     return saved === null ? !matchMedia('(hover: hover) and (pointer: fine)').matches : saved === 'true';
@@ -531,6 +559,26 @@ function Gallery() {
           >
             {state === 'loading' ? '…' : disabledOnly ? disabledLabel : enabledLabel}
           </span>
+          {view === 'grid' && (
+            <div className="segments" role="group" aria-label="Gallery tile size">
+              <button
+                aria-label="Zoom out"
+                title="Zoom out · Smaller tiles"
+                disabled={grid.columns === grid.max}
+                onClick={() => grid.zoom(-1)}
+              >
+                <ZoomOut size={19} />
+              </button>
+              <button
+                aria-label="Zoom in"
+                title="Zoom in · Larger tiles"
+                disabled={grid.columns === grid.min}
+                onClick={() => grid.zoom(1)}
+              >
+                <ZoomIn size={19} />
+              </button>
+            </div>
+          )}
           <div className="segments">
             <button
               title="Grid view"
@@ -601,7 +649,11 @@ function Gallery() {
             )}
           </div>
         ) : view === 'grid' ? (
-          <div className="grid" data-show-names={showNames}>
+          <div
+            className="grid"
+            data-show-names={showNames}
+            style={{ gridTemplateColumns: `repeat(${grid.columns}, minmax(0, 1fr))` }}
+          >
             {visible.map((m) => (
               <div className="card" data-disabled={!!m.disabled} key={m.id}>
                 <button

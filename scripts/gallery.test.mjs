@@ -9,11 +9,23 @@ import {
   traitOptions,
   matchesTrait,
   filterGallery,
+  gridLayout,
   emptyFilters,
   traitCounts,
   updateTraitCounts,
 } from '../src/model.ts';
 import { uniformCrop } from '../src/painting.ts';
+
+test('Gallery zoom has room in both directions around each responsive default', () => {
+  for (const [width, expected] of [
+    [320, 2], [670, 2], [671, 3], [780, 3], [781, 4], [1120, 4],
+    [1121, 5], [1549, 5], [1550, 6], [1920, 6],
+  ]) {
+    const { base, min, max } = gridLayout(width);
+    assert.equal(base, expected);
+    assert(min >= 1 && min < base && base < max);
+  }
+});
 
 test('Landscape hides all Mon traits without losing the prior settings', () => {
   const mon = {
