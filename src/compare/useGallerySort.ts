@@ -14,8 +14,8 @@ export function useGallerySort(list: Map<number, Mon>, mode: 'color' | 'closenes
         .sort()
         .join(',')
     : '';
-  const [data, setData] = useState<{ mode: typeof mode; values: Map<string, number> }>();
-  const scores = data?.mode === mode ? data?.values : undefined;
+  const [computed, setComputed] = useState<Partial<Record<'color' | 'closeness', Map<string, number>>>>({});
+  const scores = mode ? computed[mode] : undefined;
   const [failed, setFailed] = useState(false);
   const [attempt, retry] = useState(0);
   useEffect(() => {
@@ -23,7 +23,7 @@ export function useGallerySort(list: Map<number, Mon>, mode: 'color' | 'closenes
     const controller = new AbortController();
     const { signal } = controller;
     function setScores(values: Map<string, number>) {
-      if (!signal.aborted) setData({ mode, values });
+      if (!signal.aborted && mode) setComputed((previous) => ({ ...previous, [mode]: values }));
     }
     setFailed(false);
     async function load() {
@@ -59,9 +59,9 @@ export function useGallerySort(list: Map<number, Mon>, mode: 'color' | 'closenes
     });
     return () => controller.abort();
   }, [versions, mode, attempt]);
-  const score = (m: Mon) => (mode ? m[mode] ?? scores?.get(fileKey(m)) : undefined);
+  const score = (m: Mon) => (mode ? (m[mode] ?? scores?.get(fileKey(m))) : undefined);
   const remaining = mode ? Array.from(list.values()).filter((m) => score(m) === undefined).length : 0;
-  return { score, remaining, failed, retry: () => retry((n) => n + 1) };
+  return { score, computed, remaining, failed, retry: () => retry((n) => n + 1) };
 }
 
 export function formatScore(value?: number) {

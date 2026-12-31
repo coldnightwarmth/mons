@@ -4,7 +4,6 @@ import {
   fileKey,
   labels,
   tag,
-  isCounted,
   traitOptions,
   traitFields,
   type Mon,
@@ -47,9 +46,8 @@ export default function Details({
   const fullKey = fileKey(m);
   // While assigning either slot, show the collection-wide frequency of the value.
   const editorCounts = {
-    type: counts.type,
+    ...counts,
     type2: counts.type,
-    material: counts.material,
     material2: counts.material,
   };
   useEffect(() => {
@@ -175,14 +173,13 @@ export default function Details({
             traitFields.map((f) => (
               <Select
                 key={f}
-                counts={isCounted(f) ? editorCounts[f] : undefined}
-                scope={
-                  isCounted(f) ? 'Enabled Mons in the whole collection, counting either slot' : undefined
-                }
+                counts={editorCounts[f]}
+                promptCount={counts[f].unassigned}
+                scope="Enabled Mons in the whole collection"
                 title={labels[f]}
                 value={m[f] || ''}
                 options={traitOptions(m, f)}
-                prompt={f === 'type2' || f === 'material2' ? 'None' : 'Select…'}
+                prompt={f === 'type2' || f === 'material2' ? 'None' : 'Unassigned'}
                 onChange={(v) => edit(m, f, v)}
               />
             ))}

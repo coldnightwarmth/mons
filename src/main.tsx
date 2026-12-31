@@ -33,12 +33,11 @@ import {
   labels,
   tag,
   traitValue,
-  matchesTrait,
-  isCounted,
-  filterTraits,
+  isTrait,
+  emptyFilters as defaults,
+  filterGallery,
   hasBackground,
   type Trait,
-  type CountedField,
   type Mon,
 } from './model';
 import { hasInvite, inviteKey, useGallery } from './sync';
@@ -46,20 +45,6 @@ import './style.css';
 
 type Sort = 'id' | 'name' | Trait | 'color' | 'closeness' | 'rev' | 'random';
 const options: Sort[] = ['id', 'name', ...traitFields, 'color', 'closeness', 'rev', 'random'];
-const defaults = {
-  type: '',
-  material: '',
-  type2: '',
-  material2: '',
-  personality: '',
-  brilliance: '',
-  name: '',
-  image: '',
-  note: '',
-  kind: '',
-  background: '',
-  status: '',
-};
 const filterLabels = { ...labels, status: 'Status', note: 'Note', kind: 'Kind', image: 'Image' };
 function Locked({ invalid = false }) {
   const [value, set] = useState(''),
@@ -109,7 +94,7 @@ function Gallery() {
     [stars, star] = useState(false);
   const [sort, order] = useState<Sort>('id'),
     [desc, reverse] = useState(false);
-  const [breakdown, showBreakdown] = useState<CountedField>();
+  const [breakdown, showBreakdown] = useState<Trait>();
   const byCloseness = sort === 'closeness';
   const gallerySort = useGallerySort(list, byCloseness || sort === 'color' ? sort : undefined);
   const [ranks, shuffle] = useState(new Map<number, number>());
@@ -140,13 +125,15 @@ function Gallery() {
   const entries = Object.entries(filters).filter(([, v]) => v);
   const q = query.trim().toLowerCase();
   const disabledOnly = filters.status === 'Disabled';
-  const { all, matching, filterCounts, sortCounts, noteOptions } = useMemo(() => {
+  const { all, matching, filterCounts, totals, sortCounts, results, noteOptions } = useMemo(() => {
     const all = Array.from(list.values());
-    const bodies = new Map<number, string[]>();
+    const bodies = new Map<number, Set<string>>();
     const frequencies = new Map<string, number>();
     for (const n of notes) {
-      if (!bodies.has(n.mon)) bodies.set(n.mon, []);
-      bodies.get(n.mon)!.push(n.body);
+      if (!bodies.has(n.mon)) bodies.set(n.mon, new Set());
+      const messages = bodies.get(n.mon)!;
+      if (messages.has(n.body)) continue;
+      messages.add(n.body);
       frequencies.set(n.body, (frequencies.get(n.body) || 0) + 1);
     }
     const noteOptions = [...frequencies.keys()].sort(
@@ -164,19 +151,20 @@ function Gallery() {
             ...(bodies.get(m.id) || []),
             m.landscape ? 'Landscape' : '',
             hasBackground(m) ? 'Background' : '',
-          ].some((s) => s.toLowerCase().includes(q))) &&
-        (!filters.note || bodies.get(m.id)?.includes(filters.note)) &&
-        (!filters.status || (filters.status === 'Disabled') === !!m.disabled) &&
-        (!filters.kind || (filters.kind === 'Landscape') === !!m.landscape) &&
-        (!filters.background || (!m.landscape && (filters.background === 'True') === hasBackground(m))) &&
-        matchesTrait(m, 'personality', filters.personality) &&
-        matchesTrait(m, 'brilliance', filters.brilliance) &&
-        (!filters.name || (filters.name === 'Named') === !!m.name.trim()) &&
-        (!filters.image || (filters.image === 'Edited') === !!m.edit),
+          ].some((s) => s.toLowerCase().includes(q))),
     );
-    const totals = !disabledOnly && candidates.length === all.length ? counts : undefined;
-    return { all, noteOptions, ...filterTraits(candidates, filters, disabledOnly, totals) };
-  }, [list, counts, notes, stars, q, filters, disabledOnly]);
+    const saved = candidates.length === all.length ? counts : undefined;
+    return { all, noteOptions, ...filterGallery(candidates, filters, bodies, saved, gallerySort.computed) };
+  }, [list, counts, notes, stars, q, filters, gallerySort.computed]);
+  const scope = (disabledOnly ? 'Disabled' : 'Enabled') + ' pieces matching other filters';
+  const sortTotals = {
+    id: results.total,
+    name: results.named,
+    color: results.color,
+    closeness: results.closeness,
+    rev: results.total,
+    random: results.total,
+  };
   if (state === 'denied') return <Locked invalid />;
   const visible = [...matching].sort((a, b) => {
     if (sort === 'random') return (ranks.get(a.id) ?? 1) - (ranks.get(b.id) ?? 1) || a.id - b.id;
@@ -211,7 +199,7 @@ function Gallery() {
     search('');
   };
   const toggle = (v: string) => {
-    if (v === 'sort') showBreakdown(isCounted(sort) ? sort : undefined);
+    if (v === 'sort') showBreakdown(isTrait(sort) ? sort : undefined);
     popup(v === open ? '' : v);
   };
   const choose = (v: string) => {
@@ -297,11 +285,12 @@ function Gallery() {
                 <section className={'popup sorts' + (breakdown ? ' has-counts' : '')}>
                   <div>
                     <h3>
-                      Sort by <span>Assigned</span>
+                      Sort by <span>Count</span>
                     </h3>
                     {options.map((s) => (
                       <div key={s} className="sort-choice">
                         <button
+                          aria-label={labels[s]}
                           onClick={() => {
                             if (s === 'random') shuffle(new Map(all.map((m) => [m.id, Math.random()])));
                             order(s);
@@ -311,8 +300,22 @@ function Gallery() {
                         >
                           {labels[s]}
                           {sort === s && (s === 'random' ? <Shuffle size={16} /> : <Check size={16} />)}
+                          {!isTrait(s) && (
+                            <span
+                              className="sort-total"
+                              title={
+                                s === 'name'
+                                  ? 'Named pieces'
+                                  : s === 'color' || s === 'closeness'
+                                    ? 'Pieces with a score'
+                                    : 'Matching pieces'
+                              }
+                            >
+                              {sortTotals[s]}
+                            </span>
+                          )}
                         </button>
-                        {isCounted(s) && (
+                        {isTrait(s) && (
                           <button
                             className="sort-count"
                             aria-expanded={breakdown === s}
@@ -332,6 +335,7 @@ function Gallery() {
                       ['Ascending', 'Descending'].map((v, i) => (
                         <button
                           key={v}
+                          aria-label={v}
                           onClick={() => {
                             reverse(!!i);
                             popup('');
@@ -339,6 +343,9 @@ function Gallery() {
                         >
                           {v}
                           {desc === !!i && <Check size={16} />}
+                          <span className="sort-total" title="Matching pieces">
+                            {results.total}
+                          </span>
                         </button>
                       ))}
                   </div>
@@ -392,6 +399,9 @@ function Gallery() {
                         <Select
                           title="Note"
                           value={filters.note}
+                          counts={filterCounts.note}
+                          promptCount={totals.note}
+                          scope={scope}
                           options={noteOptions}
                           prompt="All"
                           onChange={(note) => filter({ ...filters, note })}
@@ -401,6 +411,9 @@ function Gallery() {
                     <Select
                       title="Status"
                       value={filters.status}
+                      counts={filterCounts.status}
+                      promptCount={totals.status}
+                      scope={'Enabled and disabled pieces matching other filters'}
                       prompt="All"
                       options={['Enabled', 'Disabled']}
                       onChange={(status) => filter({ ...filters, status })}
@@ -408,6 +421,9 @@ function Gallery() {
                     <Select
                       title="Kind"
                       value={filters.kind}
+                      counts={filterCounts.kind}
+                      promptCount={totals.kind}
+                      scope={scope}
                       prompt="All"
                       options={['Mon', 'Landscape']}
                       onChange={(kind) =>
@@ -430,6 +446,9 @@ function Gallery() {
                         <Select
                           title="Background"
                           value={filters.background}
+                          counts={filterCounts.background}
+                          promptCount={totals.background}
+                          scope={scope}
                           prompt="All"
                           options={['True', 'False']}
                           onChange={(background) => filter({ ...filters, background })}
@@ -445,18 +464,18 @@ function Gallery() {
                           prompt="All"
                           empty="Unassigned"
                           options={traits[f]}
-                          counts={isCounted(f) ? filterCounts[f] : undefined}
-                          scope={
-                            isCounted(f)
-                              ? (disabledOnly ? 'Disabled' : 'Enabled') + ' Mons matching other filters'
-                              : undefined
-                          }
+                          counts={filterCounts[f]}
+                          promptCount={totals[f]}
+                          scope={scope}
                           onChange={(v) => filter({ ...filters, [f]: v })}
                         />
                       ))}
                     <Select
                       title="Name"
                       value={filters.name}
+                      counts={filterCounts.name}
+                      promptCount={totals.name}
+                      scope={scope}
                       prompt="All"
                       options={['Named', 'Unnamed']}
                       onChange={(v) => filter({ ...filters, name: v })}
@@ -464,6 +483,9 @@ function Gallery() {
                     <Select
                       title="Image"
                       value={filters.image}
+                      counts={filterCounts.image}
+                      promptCount={totals.image}
+                      scope={scope}
                       prompt="All"
                       options={['Original', 'Edited']}
                       onChange={(v) => filter({ ...filters, image: v })}

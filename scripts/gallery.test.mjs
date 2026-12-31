@@ -8,7 +8,8 @@ import {
   traitValue,
   traitOptions,
   matchesTrait,
-  filterTraits,
+  filterGallery,
+  emptyFilters,
   traitCounts,
   updateTraitCounts,
 } from '../src/model.ts';
@@ -77,9 +78,11 @@ test('Optional slots use the same choices, exclude duplicates and match both gen
   }
 });
 
-const emptyTraits = { type: '', type2: '', material: '', material2: '' };
+const emptyTraits = { type: '', type2: '', material: '', material2: '', personality: '', brilliance: '' };
 const first = {
   ...emptyTraits,
+  name: '',
+  edit: '',
   type: 'Demon',
   type2: 'Angel',
   material: 'Bone',
@@ -126,10 +129,10 @@ test('Dropdown alternatives honor other filters, while sort counts reflect actua
   const bombed = { ...first, disabled: 1 };
   const landscape = { ...first, landscape: 1 };
   const rows = [first, second, third, bombed, landscape];
-  const { matching, filterCounts, sortCounts } = filterTraits(
+  const { matching, filterCounts, sortCounts } = filterGallery(
     rows,
-    { ...emptyTraits, type: 'Demon', material: 'Ice' },
-    false,
+    { ...emptyFilters, type: 'Demon', material: 'Ice' },
+    new Map(),
   );
   assert.deepEqual(matching, [second]);
   assert.deepEqual(
@@ -152,14 +155,88 @@ test('Dropdown alternatives honor other filters, while sort counts reflect actua
   assert.equal(sortCounts.type.assigned, 1);
   const all = traitCounts();
   for (const row of rows) updateTraitCounts(all, undefined, row);
-  const full = filterTraits(rows, emptyTraits, false, all);
+  const full = filterGallery(rows, emptyFilters, new Map(), all);
   assert.equal(full.sortCounts, all);
-  assert.equal(full.filterCounts, all);
+  for (const field of traitFields) assert.equal(full.filterCounts[field], all[field]);
   assert.equal(full.sortCounts.type.assigned, 3);
   assert.equal(full.sortCounts.type2.unassigned, 2);
   assert.equal(full.sortCounts.type2.values.get('Angel'), 1);
   assert.deepEqual(full.matching, rows);
-  const disabled = filterTraits([bombed], emptyTraits, true);
+  const disabled = filterGallery(rows, { ...emptyFilters, status: 'Disabled' }, new Map());
   assert.equal(disabled.filterCounts.type2.assigned, 1);
   assert.equal(disabled.sortCounts.material.values.get('Gem'), 1);
+});
+
+test('Personality and brilliance follow saved and optimistic changes including clearing a trait', () => {
+  const counts = traitCounts();
+  updateTraitCounts(counts, undefined, first);
+  const edited = { ...first, personality: 'Kind-hearted', brilliance: 'Excellent' };
+  updateTraitCounts(counts, first, edited);
+  assert.equal(counts.personality.values.get('Kind-hearted'), 1);
+  assert.equal(counts.brilliance.values.get('Excellent'), 1);
+  const closed = { ...edited, personality: '', brilliance: 'Perfect' };
+  updateTraitCounts(counts, edited, closed);
+  assert.equal(counts.personality.unassigned, 1);
+  assert.equal(counts.personality.values.size, 0);
+  assert.deepEqual([...counts.brilliance.values], [['Perfect', 1]]);
+  updateTraitCounts(counts, closed, { ...closed, landscape: 1 });
+  assert.deepEqual(counts, traitCounts());
+});
+
+test('Every filter counts distinct pieces across combined filters, notes, status and landscape switches', () => {
+  const one = {
+    ...first,
+    id: 1,
+    name: 'Lilly',
+    edit: 'a',
+    background: 1,
+    personality: 'Shy',
+    brilliance: 'Good',
+    color: 0,
+  };
+  const two = {
+    ...first,
+    id: 2,
+    name: '  ',
+    edit: '',
+    background: 0,
+    personality: 'Wise',
+    brilliance: 'Good',
+    closeness: 0,
+  };
+  const view = { ...one, id: 3, landscape: 1 };
+  const off = { ...two, id: 4, disabled: 1 };
+  const notes = new Map([
+    [1, new Set(['tag', 'tag', '-'])],
+    [3, new Set(['tag'])],
+    [4, new Set(['tag'])],
+  ]);
+  const filter = (values = {}) =>
+    filterGallery([one, two, view, off], { ...emptyFilters, ...values }, notes, undefined, {
+      closeness: new Map([['a', 3]]),
+    });
+  const { filterCounts: c, totals, results } = filter();
+  assert.deepEqual(results, { total: 3, named: 2, color: 2, closeness: 3 });
+  assert.equal(totals.status, 4);
+  assert.equal(totals.note, 3);
+  assert.equal(totals.type, 3);
+  assert.equal(c.status.values.get('Disabled'), 1);
+  assert.equal(c.name.values.get('Unnamed'), 1);
+  assert.equal(c.kind.values.get('Landscape'), 1);
+  assert.equal(c.note.values.get('tag'), 2);
+  assert.equal(c.note.values.get('-'), 1);
+  assert.equal(c.image.values.get('Edited'), 2);
+  assert.equal(c.background.values.get('True'), 1);
+  assert.equal(c.background.values.get('False'), 1);
+  const combined = filter({ personality: 'Wise', brilliance: 'Good', kind: 'Mon', background: 'False' });
+  assert.deepEqual(combined.matching, [two, off]);
+  assert.equal(combined.filterCounts.kind.values.get('Landscape'), 1);
+  assert.equal(combined.sortCounts.personality.assigned, 1);
+  assert.equal(combined.filterCounts.status.values.get('Disabled'), 1);
+  assert.equal(combined.filterCounts.note.values.size, 0);
+  assert.equal(filter({ status: 'Disabled' }).filterCounts.note.values.get('tag'), 1);
+  assert.equal(filter({ note: '-' }).totals.note, 3);
+  assert.equal(filter({ note: '-', name: 'Unnamed' }).filterCounts.name.values.get('Named'), 1);
+  assert.equal(filter({ note: 'tag' }).totals.background, 2);
+  assert.equal(filter({ personality: 'Shy' }).filterCounts.personality.values.get('Wise'), 1);
 });

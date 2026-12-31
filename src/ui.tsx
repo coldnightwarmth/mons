@@ -96,6 +96,7 @@ export function Select({
   onChange,
   empty,
   counts,
+  promptCount,
   scope,
 }: {
   title: string;
@@ -104,10 +105,13 @@ export function Select({
   prompt: string;
   onChange: (v: string) => void;
   empty?: string;
-  counts?: Counts;
+  counts: Counts;
+  promptCount: number;
   scope?: string;
 }) {
-  const count = (v: string) => (v === '-' ? counts?.unassigned : counts?.values.get(v)) ?? 0;
+  const unassigned = !!empty && value === '-';
+  const label = !value ? prompt : unassigned ? empty : value;
+  const count = !value ? promptCount : unassigned ? counts.unassigned : (counts.values.get(value) ?? 0);
   return (
     <label className="field">
       {title}
@@ -118,20 +122,24 @@ export function Select({
           className={value ? '' : 'placeholder'}
           onChange={(e) => onChange(e.target.value)}
         >
-          <option value="">{prompt}</option>
-          {empty && <option value="-">{counts ? empty + ' (' + counts.unassigned + ')' : empty}</option>}
+          <option value="">
+            {prompt} ({promptCount})
+          </option>
+          {empty && (
+            <option value="-">
+              {empty} ({counts.unassigned})
+            </option>
+          )}
           {options.map((v) => (
             <option key={v} value={v}>
-              {counts ? v + ' (' + count(v) + ')' : v}
+              {v} ({counts.values.get(v) ?? 0})
             </option>
           ))}
         </select>
-        {counts && value && (
-          <span className="selected-trait" aria-hidden="true">
-            <span>{value === '-' ? empty : value}</span>
-            <span>({count(value)})</span>
-          </span>
-        )}
+        <span className={'selected-trait' + (!value ? ' placeholder' : '')} aria-hidden="true">
+          <span>{label}</span>
+          <span>({count})</span>
+        </span>
         <ChevronDown size={17} />
       </span>
     </label>

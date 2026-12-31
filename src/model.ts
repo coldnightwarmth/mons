@@ -128,28 +128,28 @@ export function traitOptions(m: Mon, key: Trait) {
   return other ? traits[key].filter((v) => v !== m[other] || v === m[key]) : traits[key];
 }
 
-export const countedFields = ['type', 'material', 'type2', 'material2'] as const;
-export type CountedField = (typeof countedFields)[number];
-export function isCounted(field: string): field is CountedField {
-  return countedFields.some((key) => key === field);
-}
+export const isTrait = (field: string): field is Trait => Object.hasOwn(traits, field);
 export type Counts = { assigned: number; unassigned: number; values: Map<string, number> };
-export function traitCounts(source?: Record<CountedField, Counts>) {
-  const copy = (key: CountedField): Counts => ({
-    assigned: source?.[key].assigned ?? 0,
-    unassigned: source?.[key].unassigned ?? 0,
-    values: new Map(source?.[key].values),
-  });
+function bucket(source?: Counts): Counts {
   return {
-    type: copy('type'),
-    material: copy('material'),
-    type2: copy('type2'),
-    material2: copy('material2'),
+    assigned: source?.assigned ?? 0,
+    unassigned: source?.unassigned ?? 0,
+    values: new Map(source?.values),
   };
 }
-export type TraitCounts = ReturnType<typeof traitCounts>;
+export type TraitCounts = Record<Trait, Counts>;
+export function traitCounts(source?: TraitCounts): TraitCounts {
+  return {
+    type: bucket(source?.type),
+    type2: bucket(source?.type2),
+    material: bucket(source?.material),
+    material2: bucket(source?.material2),
+    personality: bucket(source?.personality),
+    brilliance: bucket(source?.brilliance),
+  };
+}
 
-function tally(counts: TraitCounts, m: Mon, field: CountedField, delta: number) {
+function tally(counts: TraitCounts, m: Mon, field: Trait, delta: number) {
   const bucket = counts[field];
   const values = traitValues(m, field);
   if (values.length) bucket.assigned += delta;
@@ -166,39 +166,110 @@ function tally(counts: TraitCounts, m: Mon, field: CountedField, delta: number) 
 export function updateTraitCounts(counts: TraitCounts, before: Mon | undefined, after: Mon) {
   const was = before && !before.landscape && !before.disabled;
   const now = !after.landscape && !after.disabled;
-  if (was === now && before && countedFields.every((key) => before[key] === after[key])) return;
-  for (const key of countedFields) {
+  if (was === now && before && traitFields.every((key) => before[key] === after[key])) return;
+  for (const key of traitFields) {
     if (was) tally(counts, before, key, -1);
     if (now) tally(counts, after, key, 1);
   }
 }
 
-// A filter shows the result of picking each alternative while holding the
-// other filters fixed. Sort counts describe only the current results.
-export function filterTraits(
+export const emptyFilters = {
+  type: '',
+  material: '',
+  type2: '',
+  material2: '',
+  personality: '',
+  brilliance: '',
+  name: '',
+  image: '',
+  note: '',
+  kind: '',
+  background: '',
+  status: '',
+};
+type Filter = keyof typeof emptyFilters;
+type Filters = Record<Filter, string>;
+const filterFields = Object.keys(emptyFilters) as Filter[];
+
+function increment(counts: Counts, value: string) {
+  counts.values.set(value, (counts.values.get(value) ?? 0) + 1);
+}
+
+// Search and Starred apply to every dropdown. Count each possible selection
+// while keeping the other filters fixed. A piece missing just one filter can
+// still contribute to that dropdown, including the All option.
+export function filterGallery(
   candidates: Mon[],
-  filters: Record<CountedField, string>,
-  disabledOnly: boolean,
+  filters: Filters,
+  bodies: Map<number, Set<string>>,
   allCounts?: TraitCounts,
+  computed?: Partial<Record<'color' | 'closeness', ReadonlyMap<string, number>>>,
 ) {
-  const active = countedFields.filter((field) => filters[field]);
-  if (!active.length && allCounts)
-    return { matching: candidates, filterCounts: allCounts, sortCounts: allCounts };
-  const filterCounts = traitCounts();
-  const sortCounts = traitCounts();
+  const active = filterFields.filter((field) => filters[field]);
+  const cached = !active.length && allCounts;
+  const filterCounts = {
+    ...(cached || traitCounts()),
+    name: bucket(),
+    image: bucket(),
+    status: bucket(),
+    kind: bucket(),
+    background: bucket(),
+    note: bucket(),
+  };
+  const sortCounts = cached || traitCounts();
+  const totals = Object.fromEntries(filterFields.map((k) => [k, 0])) as Record<Filter, number>;
+  const results = { total: 0, named: 0, color: 0, closeness: 0 };
+  const disabledOnly = filters.status === 'Disabled';
   const matching = candidates.filter((m) => {
-    const misses = active.filter((field) => !matchesTrait(m, field, filters[field]));
-    if (!m.landscape && !!m.disabled === disabledOnly) {
-      if (!misses.length) {
-        for (const field of countedFields) {
-          tally(filterCounts, m, field, 1);
-          tally(sortCounts, m, field, 1);
-        }
-      } else if (misses.length === 1) tally(filterCounts, m, misses[0], 1);
+    const notes = bodies.get(m.id);
+    const attributes = {
+      status: m.disabled ? 'Disabled' : 'Enabled',
+      kind: m.landscape ? 'Landscape' : 'Mon',
+      name: m.name.trim() ? 'Named' : 'Unnamed',
+      image: m.edit ? 'Edited' : 'Original',
+      background: m.landscape ? '' : m.background ? 'True' : 'False',
+    };
+    const misses = active.filter((key) => {
+      if (isTrait(key)) return !matchesTrait(m, key, filters[key]);
+      if (key === 'note') return !notes?.has(filters.note);
+      return filters[key] !== attributes[key];
+    });
+    const matches = !misses.length;
+    // Status is the one dropdown that always compares enabled and disabled pieces.
+    if (matches || (misses.length === 1 && misses[0] === 'status')) {
+      totals.status++;
+      increment(filterCounts.status, attributes.status);
     }
-    return !misses.length;
+    if (!!m.disabled !== disabledOnly) return matches;
+
+    // Selecting Landscape clears incompatible Mon-only filters in the UI.
+    if (m.landscape && misses.every((k) => k === 'kind' || k === 'background' || isTrait(k))) {
+      increment(filterCounts.kind, 'Landscape');
+    }
+    if (misses.length > 1) return false;
+    for (const key of matches ? filterFields : misses) {
+      if (key === 'status') continue;
+      totals[key]++;
+      if (isTrait(key)) {
+        if (!cached && !m.landscape) {
+          tally(filterCounts, m, key, 1);
+          if (matches) tally(sortCounts, m, key, 1);
+        }
+      } else if (key === 'note') {
+        notes?.forEach((note) => increment(filterCounts.note, note));
+      } else if (key === 'kind') {
+        if (!m.landscape) increment(filterCounts.kind, 'Mon');
+      } else if (attributes[key]) increment(filterCounts[key], attributes[key]);
+    }
+    if (matches) {
+      results.total++;
+      if (m.name.trim()) results.named++;
+      if (m.color != null || computed?.color?.has(fileKey(m))) results.color++;
+      if (m.closeness != null || computed?.closeness?.has(fileKey(m))) results.closeness++;
+    }
+    return matches;
   });
-  return { matching, filterCounts, sortCounts };
+  return { matching, filterCounts, totals, sortCounts, results };
 }
 
 export type Note = { id: number; mon: number; created: number; author: string; body: string };
