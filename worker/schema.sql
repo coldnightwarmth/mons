@@ -23,6 +23,10 @@ CREATE TABLE comparison_v1 (
   image TEXT PRIMARY KEY,
   result TEXT NOT NULL
 );
+CREATE TABLE gallery_features_v1 (
+  image TEXT PRIMARY KEY,
+  vector TEXT NOT NULL
+);
 CREATE TABLE `notes` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`mon` integer NOT NULL,

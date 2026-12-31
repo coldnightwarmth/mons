@@ -4,7 +4,7 @@ import { type Mon, type Box, fileKey, tag, placement } from './model';
 import { adjustPixels, toneFilter } from './tone';
 import { RefreshCw } from 'lucide-react';
 
-export function Art({ mon, detail = false }: { mon: Mon; detail?: boolean }) {
+export function Art({ mon, detail = false, eager = false }: { mon: Mon; detail?: boolean; eager?: boolean }) {
   const node = useRef<HTMLSpanElement>(null);
   const [url, set] = useState('');
   const [retry, reload] = useState(0);
@@ -13,30 +13,37 @@ export function Art({ mon, detail = false }: { mon: Mon; detail?: boolean }) {
     let done = false,
       src = '';
     set('');
-    const observer = new IntersectionObserver(
-      ([e]) => {
-        if (!e.isIntersecting) return;
-        observer.disconnect();
-        artwork(key)
-          .then((blob) => {
-            if (!done) {
-              src = URL.createObjectURL(blob);
-              set(src);
-            }
-          })
-          .catch(() => {
-            if (!done) set('error');
-          });
-      },
-      { rootMargin: '450px' },
-    );
-    observer.observe(node.current!);
+    const load = () => {
+      artwork(key)
+        .then((blob) => {
+          if (!done) {
+            src = URL.createObjectURL(blob);
+            set(src);
+          }
+        })
+        .catch(() => {
+          if (!done) set('error');
+        });
+    };
+    let observer: IntersectionObserver | undefined;
+    if (eager) load();
+    else {
+      observer = new IntersectionObserver(
+        ([e]) => {
+          if (!e.isIntersecting) return;
+          observer?.disconnect();
+          load();
+        },
+        { rootMargin: '450px' },
+      );
+      observer.observe(node.current!);
+    }
     return () => {
-      observer.disconnect();
+      observer?.disconnect();
       done = true;
       if (src) URL.revokeObjectURL(src);
     };
-  }, [key, retry]);
+  }, [key, retry, eager]);
   return (
     <span ref={node} className={'art ' + (detail ? 'detail-art' : '')}>
       {url === 'error' ? (

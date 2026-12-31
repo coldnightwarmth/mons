@@ -26,6 +26,26 @@ dialog.compare {
 .compare .bar small {
   margin-right: auto;
 }
+.compare .compare-generation {
+  height: 34px;
+  border-radius: 8px;
+  box-shadow: none;
+}
+.compare .compare-generation button {
+  width: auto;
+  padding-inline: 14px;
+  font-size: 0.86rem;
+}
+.compare .compare-generation button[aria-pressed='true'] {
+  background: var(--ink);
+  color: #fff;
+}
+.compare .compare-generation button:focus-visible {
+  outline-offset: -4px;
+}
+.compare .compare-generation button[aria-pressed='true']:focus-visible {
+  outline-color: white;
+}
 .compare-body {
   display: grid;
   grid-template-columns: 27% minmax(0, 1fr);
@@ -198,28 +218,45 @@ dialog.compare {
   line-height: 1.15;
   letter-spacing: -0.022em;
 }
+.match-grid button.open-peer {
+  all: unset;
+  cursor: pointer;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.match-grid button.open-peer:not(:disabled):is(:active, :hover) {
+  background: none;
+  transform: none;
+}
+.peer-status {
+  display: inline-block;
+  font-size: 0.76rem;
+  font-weight: 650;
+  margin: 4px 6px 0 0;
+  color: #65656c;
+}
 .match-grid a {
   text-decoration: none;
   color: inherit;
   overflow-wrap: anywhere;
 }
-.match-grid a svg {
+.match-grid :is(a, .open-peer) svg {
   position: absolute;
   right: 12px;
   top: 11px;
   color: #75757c;
 }
-.match-grid a::after {
+.match-grid :is(a, .open-peer)::after {
   content: '';
   position: absolute;
   inset: 0;
   border-radius: 11px;
 }
-.match-grid a:is(:hover, :focus-visible) {
+.match-grid :is(a, .open-peer):is(:hover, :focus-visible) {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.match-grid a:is(:hover, :focus-visible)::after {
+.match-grid :is(a, .open-peer):is(:hover, :focus-visible)::after {
   box-shadow: 0 0 0 1px var(--ink);
 }
 .match-art button {
@@ -307,7 +344,14 @@ dialog.compare {
     gap: 6px;
   }
   .compare .bar small {
-    font-size: 0.73rem;
+    display: none;
+  }
+  .compare .compare-generation {
+    height: 32px;
+  }
+  .compare .compare-generation button {
+    font-size: 0.78rem;
+    padding-inline: 10px;
   }
   .compare-body {
     grid-template-columns: 1fr;
@@ -355,7 +399,7 @@ dialog.compare {
     top: 9px;
     left: 10px;
   }
-  .match-grid a svg {
+  .match-grid :is(a, .open-peer) svg {
     top: 7px;
     right: 8px;
   }
@@ -374,6 +418,18 @@ dialog.compare {
   }
   .match-scroll {
     padding-bottom: calc(10px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 365px) {
+  .compare .bar {
+    gap: 5px;
+    padding-inline: 9px;
+  }
+  .compare .bar h2 svg {
+    display: none;
+  }
+  .compare .compare-generation button {
+    padding-inline: 7px;
   }
 }
 @media (max-height: 480px) and (max-width: 670px) {

@@ -26,16 +26,8 @@ export function comparisonIndex() {
     }));
 }
 
-async function analyze(key: string, catalogSize: number) {
-  vectors ??= comparisonFile('vectors')
-    .then((r) => r.arrayBuffer())
-    .then((b) => new Int8Array(b))
-    .catch((err) => {
-      vectors = undefined;
-      throw err;
-    });
-  const [data, blob] = await Promise.all([vectors, artwork(key + '.thumb')]);
-  if (data.length !== catalogSize * stride) throw new Error('Incomplete comparison index.');
+export async function imageFeatures(key: string, deep: boolean) {
+  const blob = await artwork(key + '.thumb');
   const img = await createImageBitmap(blob);
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = side;
@@ -54,9 +46,24 @@ async function analyze(key: string, catalogSize: number) {
   img.close();
   const f = frame(ctx.getImageData(0, 0, side, side).data);
   // Browsers without WASM SIMD can still match silhouette, shading, and color.
-  const embedding = await import('./inference').then((m) => m.embed(f.input)).catch(() => undefined);
-  const result = rankMatches(features(f, embedding), data, !!embedding);
-  if (!embedding) return { ...result, basic: true };
+  const embedding = deep
+    ? await import('./inference').then((m) => m.embed(f.input)).catch(() => undefined)
+    : undefined;
+  return { parts: features(f, embedding), basic: !embedding };
+}
+
+async function analyze(key: string, catalogSize: number) {
+  vectors ??= comparisonFile('vectors')
+    .then((r) => r.arrayBuffer())
+    .then((b) => new Int8Array(b))
+    .catch((err) => {
+      vectors = undefined;
+      throw err;
+    });
+  const [data, { parts, basic }] = await Promise.all([vectors, imageFeatures(key, true)]);
+  if (data.length !== catalogSize * stride) throw new Error('Incomplete comparison index.');
+  const result = rankMatches(parts, data, !basic);
+  if (basic) return { ...result, basic: true };
   // When two curators analyze a fresh upload, use the first saved result on both devices.
   const shared = await comparisonFile('scores', { key, ...result })
     .then((r) => r.json() as Promise<typeof result>)

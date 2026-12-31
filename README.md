@@ -18,6 +18,8 @@
 
 **Filters → Note** selects an exact shared note. Search also looks for text inside notes. **Kind** separates landscapes from Mons, and **Background** filters Mons with or without that trait. Choose **Sort by → Random** to shuffle. Filtering and opening items keep that order until you select Random again or switch sorting.
 
+**Sort by → Color** follows the dominant foreground hue from red through violet and pink. Mostly neutral pieces follow in a single group from white through gray to black. Descending reverses the order. Color uses the latest saved image and ignores the surrounding white space.
+
 Check **Background** to add the attribute `{"trait_type":"Background","value":"True"}`. **Landscape** leaves only Name active. Prior Mon traits stay available if you switch back and are omitted from landscape searches, comparisons, and exports. The landscape flag is stored under `properties.landscape` in the ZIP and the collection fields are preserved.
 
 The header download icon exports all enabled pieces, even when the grid is filtered. It skips both files for disabled pieces and keeps the original numbering. Each PNG has a matching record in the ZIP's `json/` directory. For example, `json/Mons-Gen3-001.json` refers to `../Mons-Gen3-001.png`. The record uses the 111k numbering, collection, attribute and property conventions. Assigned Mon names and traits appear as attributes. Empty fields stay empty under `properties.mon`. Private notes, star flags and access links are excluded.
@@ -26,7 +28,9 @@ Trait labels come from [Gen 2 on OpenSea](https://opensea.io/collection/super-me
 
 ## Compare
 
-At the bottom of the sidebar, **Compare** shows the current image with six visual neighbors, closest first. Open a match to see its original OpenSea item. The reference set contains all 144 [Gen 1](https://opensea.io/collection/supermetalmons) and 777 [Gen 2](https://opensea.io/collection/super-metal-mons-gen-2) items. Only published traits appear. Multiple values in one category are shown in order.
+At the bottom of the sidebar, **Compare** shows the current image with six visual neighbors, closest first. In **Gen 1 & 2**, open a match to see its original OpenSea item. The reference set contains all 144 [Gen 1](https://opensea.io/collection/supermetalmons) and 777 [Gen 2](https://opensea.io/collection/super-metal-mons-gen-2) items. Only published traits appear. Multiple values in one category are shown in order.
+
+Switch to **Gen 3** to look for similar pieces across the whole gallery, even outside the current filters. Disabled pieces are labeled. Click a result to open that piece in the sidebar. Compare remembers your selection for this tab. Gen 3 percentages are symmetric and its overall score is separate from the gallery's historical Closeness sort.
 
 The matcher normalizes white margins and compares the figure's silhouette, shading and palette alongside global and foreground features from [DINOv2 Small](https://huggingface.co/facebook/dinov2-small) ([quantized ONNX](https://huggingface.co/Xenova/dinov2-small/tree/c2bb04a51fab207c420665f1946016107bffc701/onnx)). Scores for each feature are standardized over the whole reference set. Labels and names don't influence ranking. The results are visual suggestions and never change any traits.
 
@@ -42,7 +46,7 @@ To rebuild with Node 24, use `node scripts/compare.mjs work/compare private/mani
 
 Use Node 24 and run `npm ci`. Create a local-only `.dev.vars` with `LOCAL=true` and `INVITE` set to a new 32-byte random base64url value. Initialize the local database once with `npx wrangler d1 execute DB --local --file worker/schema.sql`. Run `npm run api` and `npm run dev` in separate terminals. Open the local Vite URL under `/mons/` and paste the local invite value.
 
-For existing galleries, apply missing D1 migrations from `worker/migrations/` once each in order before deploying. The first migration adds piece flags, the second adds the disabled flag, `0003_secondary_traits.sql` adds the optional second type and material, and `0004_comparison_cache.sql` adds the shared comparison cache. Fresh installations already include them in `worker/schema.sql`.
+For existing galleries, apply missing D1 migrations from `worker/migrations/` once each in order before deploying. The first migration adds piece flags, the second adds the disabled flag, `0003_secondary_traits.sql` adds the optional second type and material, and `0004_comparison_cache.sql` adds the shared comparison cache. Apply `0005_gallery_features.sql` for the private Gen 3 image features used by Compare and Color. Fresh installations already include them in `worker/schema.sql`.
 
 Run `npm run build` for a type check and production bundle. GitHub Pages serves `docs/` on main. Commit the rebuilt directory with frontend changes. The Worker deploys separately via `npm run deploy:api`. The live Worker secret is set with `npx wrangler secret put INVITE`. Rotating it revokes the previous shared link. Never set the production credential in a Vite variable.
 

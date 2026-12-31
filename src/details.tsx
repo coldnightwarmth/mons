@@ -10,6 +10,8 @@ import Compare from './compare/Compare';
 
 export default function Details({
   m,
+  gallery,
+  openMon,
   notes,
   close,
   back,
@@ -17,6 +19,8 @@ export default function Details({
   conflict,
 }: {
   m: Mon;
+  gallery: Map<number, Mon>;
+  openMon: (id: number) => void;
   notes: Note[];
   close: () => void;
   back?: () => void;
@@ -240,7 +244,7 @@ export default function Details({
           <Columns2 size={18} /> Compare
         </button>
       </div>
-      {comparing && <Compare m={m} close={() => compare(false)} />}
+      {comparing && <Compare m={m} gallery={gallery} openMon={openMon} close={() => compare(false)} />}
       {editor && (
         <Editor mon={editor.mon} initial={editor.tool} preview={editor.preview} close={() => start(null)} />
       )}

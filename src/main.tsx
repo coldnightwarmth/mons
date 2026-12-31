@@ -23,7 +23,7 @@ import {
 import { Brand, Share, Add, Curate, Select } from './ui';
 import { Art } from './media';
 import Details from './details';
-import { formatScore, useCloseness } from './compare/useCloseness';
+import { formatScore, useGallerySort } from './compare/useGallerySort';
 import DownloadAll from './download-all';
 import {
   traits,
@@ -40,8 +40,8 @@ import {
 import { hasInvite, inviteKey, useGallery } from './sync';
 import './style.css';
 
-type Sort = 'id' | 'name' | Trait | 'closeness' | 'rev' | 'random';
-const options: Sort[] = ['id', 'name', ...traitFields, 'closeness', 'rev', 'random'];
+type Sort = 'id' | 'name' | Trait | 'color' | 'closeness' | 'rev' | 'random';
+const options: Sort[] = ['id', 'name', ...traitFields, 'color', 'closeness', 'rev', 'random'];
 const defaults = {
   type: '',
   material: '',
@@ -106,7 +106,7 @@ function Gallery() {
   const [sort, order] = useState<Sort>('id'),
     [desc, reverse] = useState(false);
   const byCloseness = sort === 'closeness';
-  const similarity = useCloseness(list, byCloseness);
+  const gallerySort = useGallerySort(list, byCloseness || sort === 'color' ? sort : undefined);
   const [ranks, shuffle] = useState(new Map<number, number>());
   const [view, changeView] = useState(localStorage.getItem('mons-view') || 'grid');
   const [showNames, setShowNames] = useState(() => {
@@ -170,9 +170,9 @@ function Gallery() {
     )
     .sort((a, b) => {
       if (sort === 'random') return (ranks.get(a.id) ?? 1) - (ranks.get(b.id) ?? 1) || a.id - b.id;
-      if (sort === 'closeness') {
-        const left = similarity.score(a),
-          right = similarity.score(b);
+      if (sort === 'closeness' || sort === 'color') {
+        const left = gallerySort.score(a),
+          right = gallerySort.score(b);
         if (left === undefined || right === undefined)
           return left === right ? a.id - b.id : left === undefined ? 1 : -1;
         return (desc ? right - left : left - right) || a.id - b.id;
@@ -490,18 +490,20 @@ function Gallery() {
           </div>
         )}
         {!active && issue}
-        {similarity.remaining > 0 && (
+        {gallerySort.remaining > 0 && (
           <div className="score-progress" role="status">
-            {similarity.failed ? (
+            {gallerySort.failed ? (
               <>
-                Some scores couldn’t load.{' '}
-                <button className="linkbtn" onClick={similarity.retry}>
+                {sort === 'color' ? 'Colors couldn’t load.' : 'Some scores couldn’t load.'}{' '}
+                <button className="linkbtn" onClick={gallerySort.retry}>
                   Retry
                 </button>
               </>
             ) : (
               <>
-                Calculating closeness… {list.size - similarity.remaining} of {list.size}
+                {sort === 'color'
+                  ? 'Arranging colors…'
+                  : 'Calculating closeness… ' + (list.size - gallerySort.remaining) + ' of ' + list.size}
               </>
             )}
           </div>
@@ -541,7 +543,7 @@ function Gallery() {
                   {m.name && <span className="name">{m.name}</span>}
                   {byCloseness && (
                     <span className="tile-score mono" title="Closeness to Gen 1 and 2">
-                      {formatScore(similarity.score(m))}
+                      {formatScore(gallerySort.score(m))}
                     </span>
                   )}
                 </button>
@@ -567,7 +569,7 @@ function Gallery() {
                       <span className="mono">{tag(m.id)}</span>
                       {byCloseness && (
                         <span className="list-score mono" title="Closeness to Gen 1 and 2">
-                          {formatScore(similarity.score(m))}
+                          {formatScore(gallerySort.score(m))}
                         </span>
                       )}
                       {hasBackground(m) && <small className="bg-label">Background</small>}
@@ -595,6 +597,8 @@ function Gallery() {
         <Details
           key={active.id}
           m={active}
+          gallery={list}
+          openMon={pick}
           conflict={issue}
           notes={notes.filter((n) => n.mon === active.id)}
           close={() => pick(null)}

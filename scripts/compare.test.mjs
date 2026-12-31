@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cropRange, uniformCrop } from '../src/painting.ts';
+import { encodeVector, rankGallery, spectrum } from '../src/compare/gallery.ts';
 import {
   closeness,
   closest,
@@ -11,6 +12,44 @@ import {
   splitFeatures,
   stride,
 } from '../src/compare/visual.ts';
+
+test('Gallery vectors retain signed model values across the shared cache', () => {
+  const bytes = Int8Array.from({ length: stride }, (_, i) => (i % 256) - 128);
+  const encoded = encodeVector(splitFeatures(bytes));
+  assert.deepEqual(
+    Int8Array.from(atob(encoded), (s) => s.charCodeAt(0)),
+    bytes,
+  );
+});
+
+test('Gen 3 matches exclude self, retain duplicate art and agree in both directions', () => {
+  const parts = (n) => Array.from({ length: 5 }, () => Int8Array.of(9, n, -5));
+  const rows = new Map([9, 8, 7, 6, 5, 4, 3, 2, 1].map((id) => [id, parts(id)]));
+  rows.set(9, parts(1));
+  const first = rankGallery(1, rows);
+  assert.deepEqual(first.ids, [9, 2, 3, 4, 5, 6]);
+  assert.equal(first.percentages[0], 100);
+  const second = rankGallery(2, rows);
+  assert.deepEqual(second.ids.slice(0, 2), [1, 9]);
+  assert.equal(first.percentages[1], second.percentages[0]);
+  const small = new Map([
+    [1, parts(1)],
+    [2, parts(2)],
+  ]);
+  assert.deepEqual(rankGallery(2, small, true).ids, [1]);
+});
+
+test('Color follows the spectrum with whites, grays and blacks together at the end', () => {
+  const score = (index, accent) => {
+    const palette = new Int8Array(65);
+    palette[index] = 90;
+    if (accent !== undefined) palette[accent] = 15;
+    return spectrum(palette);
+  };
+  const colors = [0, 2, 4, 6, 8, 10].map((hue) => score(26 + hue));
+  const ordered = [...colors, score(64), score(64, 26), score(38), score(12)];
+  assert(ordered.every((value, i) => !i || value > ordered[i - 1]));
+});
 
 test('Uniform crop preserves placement and image scale, with equal insets', () => {
   const original = { x: 0, y: 0, w: 1024, h: 1024, scale: 66, dx: 5, dy: -20 };

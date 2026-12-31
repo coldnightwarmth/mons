@@ -81,6 +81,7 @@ export const labels = {
   starred: 'Starred',
   disabled: 'Disabled',
   closeness: 'Closeness',
+  color: 'Color',
   random: 'Random',
   id: 'Mon ID',
   rev: 'Last edited',
