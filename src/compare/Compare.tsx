@@ -4,6 +4,7 @@ import { fields, fileKey, hasBackground, labels, tag, traitValue, type Mon } fro
 import { Art } from '../media';
 import { Close, Modal } from '../ui';
 import { preview, search, type Reference } from './search';
+import { formatScore } from './useCloseness';
 import './compare.css';
 
 function Traits({ traits }: { traits: Record<string, string> }) {
@@ -58,7 +59,7 @@ function ReferenceArt({ item }: { item: Reference }) {
   );
 }
 
-function Matches({ imageKey }: { imageKey: string }) {
+function useMatches(imageKey: string) {
   const [result, show] = useState<Awaited<ReturnType<typeof search>>>();
   const [error, fail] = useState(false);
   const [attempt, retry] = useState(0);
@@ -76,11 +77,15 @@ function Matches({ imageKey }: { imageKey: string }) {
       live = false;
     };
   }, [imageKey, attempt]);
+  return { result, error, retry: () => retry((n) => n + 1) };
+}
+
+function Matches({ result, error, retry }: ReturnType<typeof useMatches>) {
   if (error)
     return (
       <div className="match-loading" role="alert">
         Couldn’t load matches.
-        <button onClick={() => retry((n) => n + 1)}>Retry</button>
+        <button onClick={retry}>Retry</button>
       </div>
     );
   if (!result)
@@ -98,9 +103,13 @@ function Matches({ imageKey }: { imageKey: string }) {
         </small>
       )}
       <ol className="match-grid" aria-label="Closest visual matches">
-        {result.references.map((item) => (
+        {result.references.map((item, i) => (
           <li key={item.url}>
             <div className="match-generation">GEN {item.gen}</div>
+            <span className="match-percent" title="Estimated visual similarity">
+              {formatScore(result.percentages[i])}
+              <span> match</span>
+            </span>
             <ReferenceArt item={item} />
             <h3>
               <a
@@ -121,8 +130,13 @@ function Matches({ imageKey }: { imageKey: string }) {
   );
 }
 
-export default function Compare({ m, close }: { m: Mon; close: () => void }) {
-  const key = fileKey(m);
+type Props = { m: Mon; close: () => void };
+export default function Compare(props: Props) {
+  return <Comparison key={fileKey(props.m)} {...props} />;
+}
+function Comparison({ m, close }: Props) {
+  const matches = useMatches(fileKey(m));
+  const score = matches.result?.score;
   return (
     <Modal title={'Compare ' + tag(m.id)} close={close} variant="compare">
       <div className="bar">
@@ -144,6 +158,17 @@ export default function Compare({ m, close }: { m: Mon; close: () => void }) {
               {!!m.landscape && <span>Landscape</span>}
             </div>
             {m.name && <h3>{m.name}</h3>}
+            <div
+              className="overall-score"
+              title="Visual similarity to the six closest Mons from Gen 1 and 2. Stronger matches carry more weight."
+            >
+              <div>
+                Closeness <strong>{matches.error ? '—' : formatScore(score)}</strong>
+              </div>
+              <div className="score-track" aria-hidden="true">
+                <div style={{ width: (score ?? 0) + '%' }} />
+              </div>
+            </div>
             {!m.landscape && (
               <Traits
                 traits={{
@@ -154,7 +179,7 @@ export default function Compare({ m, close }: { m: Mon; close: () => void }) {
             )}
           </div>
         </section>
-        <Matches key={key} imageKey={key} />
+        <Matches {...matches} />
       </div>
     </Modal>
   );

@@ -1,7 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cropRange, uniformCrop } from '../src/painting.ts';
-import { closest, features, frame, side, splitFeatures, stride } from '../src/compare/visual.ts';
+import {
+  closeness,
+  closest,
+  features,
+  frame,
+  rankMatches,
+  side,
+  splitFeatures,
+  stride,
+} from '../src/compare/visual.ts';
 
 test('Uniform crop preserves placement and image scale, with equal insets', () => {
   const original = { x: 0, y: 0, w: 1024, h: 1024, scale: 66, dx: 5, dy: -20 };
@@ -49,4 +58,29 @@ test('Matching ignores surrounding whitespace and returns the six nearest distin
   assert.equal(ids.length, 6);
   assert.equal(new Set(ids).size, 6);
   assert.equal(closest(splitFeatures(bytes.subarray(4 * stride, 5 * stride)), bytes)[0], 4);
+  const exact = rankMatches(splitFeatures(bytes.subarray(4 * stride, 5 * stride)), bytes, false);
+  assert.equal(exact.percentages[0], 100);
+  assert.equal(exact.percentages.length, 6);
+  const approximate = rankMatches(figure(126, 92, 37, 226), bytes, false);
+  assert(approximate.percentages[0] < 100);
+  assert(approximate.percentages.every((n, i, values) => n >= 0 && n <= (values[i - 1] ?? 100)));
+});
+
+test('Similarity scores use the complete catalog and handle a blank frame', () => {
+  const blank = splitFeatures(new Int8Array(stride));
+  const result = rankMatches(blank, new Int8Array(10 * stride));
+  assert.deepEqual(result.ids, [0, 1, 2, 3, 4, 5]);
+  assert.deepEqual(result.percentages, [0, 0, 0, 0, 0, 0]);
+  assert.equal(closeness(result.percentages), 0);
+});
+
+test('Closeness favors a strong first match and gives every rank some influence', () => {
+  const base = [85, 65, 58, 53, 40, 30];
+  assert.equal(closeness(Array(6).fill(72)), 72);
+  const overall = closeness(base);
+  assert(overall < 85 && overall > 65);
+  const increases = base.map((_, i) => closeness(base.with(i, base[i] + 1)) - overall);
+  assert(increases.every((n, i) => n > 0 && (!i || n < increases[i - 1])));
+  assert(closeness([90, 40, 35, 30, 25, 20]) > closeness(Array(6).fill(65)));
+  assert.equal(closeness([100, 0, 0, 0, 0, 0]), Math.sqrt((10000 * 32) / 63));
 });

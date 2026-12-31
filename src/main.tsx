@@ -23,6 +23,7 @@ import {
 import { Brand, Share, Add, Curate, Select } from './ui';
 import { Art } from './media';
 import Details from './details';
+import { formatScore, useCloseness } from './compare/useCloseness';
 import DownloadAll from './download-all';
 import {
   traits,
@@ -39,8 +40,8 @@ import {
 import { hasInvite, inviteKey, useGallery } from './sync';
 import './style.css';
 
-type Sort = 'id' | 'name' | Trait | 'rev' | 'random';
-const options: Sort[] = ['id', 'name', ...traitFields, 'rev', 'random'];
+type Sort = 'id' | 'name' | Trait | 'closeness' | 'rev' | 'random';
+const options: Sort[] = ['id', 'name', ...traitFields, 'closeness', 'rev', 'random'];
 const defaults = {
   type: '',
   material: '',
@@ -104,6 +105,8 @@ function Gallery() {
     [stars, star] = useState(false);
   const [sort, order] = useState<Sort>('id'),
     [desc, reverse] = useState(false);
+  const byCloseness = sort === 'closeness';
+  const similarity = useCloseness(list, byCloseness);
   const [ranks, shuffle] = useState(new Map<number, number>());
   const [view, changeView] = useState(localStorage.getItem('mons-view') || 'grid');
   const [showNames, setShowNames] = useState(() => {
@@ -167,6 +170,13 @@ function Gallery() {
     )
     .sort((a, b) => {
       if (sort === 'random') return (ranks.get(a.id) ?? 1) - (ranks.get(b.id) ?? 1) || a.id - b.id;
+      if (sort === 'closeness') {
+        const left = similarity.score(a),
+          right = similarity.score(b);
+        if (left === undefined || right === undefined)
+          return left === right ? a.id - b.id : left === undefined ? 1 : -1;
+        return (desc ? right - left : left - right) || a.id - b.id;
+      }
       const x = sort in traits ? traitValue(a, sort as Trait) : a[sort],
         y = sort in traits ? traitValue(b, sort as Trait) : b[sort];
       if (!x !== !y) return !x ? 1 : -1;
@@ -280,7 +290,7 @@ function Gallery() {
                       onClick={() => {
                         if (s === 'random') shuffle(new Map(all.map((m) => [m.id, Math.random()])));
                         order(s);
-                        reverse(s === 'rev');
+                        reverse(s === 'rev' || s === 'closeness');
                         popup('');
                       }}
                     >
@@ -480,6 +490,22 @@ function Gallery() {
           </div>
         )}
         {!active && issue}
+        {similarity.remaining > 0 && (
+          <div className="score-progress" role="status">
+            {similarity.failed ? (
+              <>
+                Some scores couldn’t load.{' '}
+                <button className="linkbtn" onClick={similarity.retry}>
+                  Retry
+                </button>
+              </>
+            ) : (
+              <>
+                Calculating closeness… {list.size - similarity.remaining} of {list.size}
+              </>
+            )}
+          </div>
+        )}
         {visible.length === 0 ? (
           <div className="empty">
             {state === 'loading' ? (
@@ -497,7 +523,7 @@ function Gallery() {
             )}
           </div>
         ) : view === 'grid' ? (
-          <div className="grid" data-show-names={showNames}>
+          <div className="grid" data-show-names={showNames} data-scored={byCloseness}>
             {visible.map((m) => (
               <div className="card" data-disabled={!!m.disabled} key={m.id}>
                 <button
@@ -513,6 +539,11 @@ function Gallery() {
                     {hasBackground(m) && <Layers aria-label="Background" size={14} />}
                   </span>
                   {m.name && <span className="name">{m.name}</span>}
+                  {byCloseness && (
+                    <span className="tile-score mono" title="Closeness to Gen 1 and 2">
+                      {formatScore(similarity.score(m))}
+                    </span>
+                  )}
                 </button>
                 <Curate m={m} />
               </div>
@@ -534,6 +565,11 @@ function Gallery() {
                     <span>
                       <b>{m.name}</b>
                       <span className="mono">{tag(m.id)}</span>
+                      {byCloseness && (
+                        <span className="list-score mono" title="Closeness to Gen 1 and 2">
+                          {formatScore(similarity.score(m))}
+                        </span>
+                      )}
                       {hasBackground(m) && <small className="bg-label">Background</small>}
                     </span>
                   </span>

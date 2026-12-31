@@ -74,6 +74,48 @@ dialog.compare {
   overflow-wrap: anywhere;
   line-height: 1.2;
 }
+.overall-score {
+  margin-top: 14px;
+  font-size: 0.94rem;
+  font-weight: 650;
+}
+.overall-score > :first-child {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+.overall-score strong {
+  font:
+    700 1.15rem/1.25 Mono,
+    monospace;
+}
+.score-track {
+  background: #ececef;
+  height: 5px;
+  border-radius: 4px;
+  margin-top: 7px;
+  overflow: hidden;
+}
+.score-track > div {
+  height: 100%;
+  background: var(--ink);
+}
+.match-percent {
+  position: absolute;
+  top: 11px;
+  right: 34px;
+  font:
+    700 0.79rem/1.25 Mono,
+    monospace;
+  z-index: 1;
+  pointer-events: none;
+}
+.match-percent span {
+  font:
+    600 0.78rem DM,
+    sans-serif;
+}
 .match-traits {
   font-size: 0.81rem;
   line-height: 1.32;
@@ -223,6 +265,25 @@ dialog.compare {
   }
 }
 @media (max-width: 670px) {
+  .overall-score {
+    font-size: 0.8rem;
+    margin: 4px 0 7px;
+  }
+  .overall-score strong {
+    font-size: 0.91rem;
+  }
+  .score-track {
+    height: 3px;
+    margin-top: 3px;
+  }
+  .match-percent {
+    font-size: 0.7rem;
+    top: 8px;
+    right: 28px;
+  }
+  .match-percent span {
+    display: none;
+  }
   .compare-footer {
     padding: 10px 16px calc(13px + env(safe-area-inset-bottom));
   }

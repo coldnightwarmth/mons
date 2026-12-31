@@ -269,8 +269,17 @@ export function useGallery() {
   return { list, notes: [...notes.values()].sort((a, b) => b.id - a.id), state, status, conflict };
 }
 
-export async function comparisonFile(path: string) {
-  const res = await fetch(server + '/compare/v1/' + path, { headers: auth });
+export async function comparisonFile(path: string, data?: object) {
+  const res = await fetch(
+    server + '/compare/v1/' + path,
+    data
+      ? {
+          headers: { ...auth, 'X-Mon-Gallery': '1', 'Content-Type': 'application/json' },
+          method: 'POST',
+          body: JSON.stringify(data),
+        }
+      : { headers: auth },
+  );
   if (!res.ok) throw new Error('Could not load the comparison data.');
   return res;
 }

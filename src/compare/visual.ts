@@ -113,11 +113,12 @@ export function splitFeatures(data: Int8Array) {
     return v;
   });
 }
-export function closest(query: Int8Array[], data: Int8Array, deep = true) {
+export function rankMatches(query: Int8Array[], data: Int8Array, deep = true) {
   const count = data.length / stride;
   const total = new Float64Array(count);
   const weights = deep ? [0.34, 0.13, 0.17, 0.08, 0.28] : [0, 0, 0.38, 0.23, 0.39];
-  let offset = 0;
+  let offset = 0,
+    ideal = 0;
   for (const [i, vec] of query.entries()) {
     const scores = new Float64Array(count);
     let sum = 0,
@@ -138,10 +139,33 @@ export function closest(query: Int8Array[], data: Int8Array, deep = true) {
     // Standardize against all candidates so a common background or palette can't dominate.
     const mean = sum / count,
       sd = Math.sqrt(Math.max(1e-9, sum2 / count - mean * mean));
+    // A unit reference vector parallel to the query scores exactly ||vec||.
+    // Use that theoretical ceiling, never the best of the six, as 100%.
+    const self = Math.sqrt(vec.reduce((sum, x) => sum + x * x, 0));
+    ideal += (weights[i] * (self - mean)) / sd;
     for (let r = 0; r < count; r++) total[r] += (weights[i] * (scores[r] - mean)) / sd;
     offset += vec.length;
   }
-  return Array.from(total.keys())
+  const ids = Array.from(total.keys())
     .sort((a, b) => total[b] - total[a] || a - b)
     .slice(0, 6);
+  const percentages = ids.map((i) => (ideal > 1e-8 ? Math.round(10000 * clamp(total[i] / ideal)) / 100 : 0));
+  return { ids, percentages };
+}
+
+// A rank-weighted root mean square. Each successive weight halves. Squaring
+// favors strong resemblances without letting a weak match drag down the best one.
+export function closeness(percentages: number[]) {
+  let mass = 0,
+    sum = 0;
+  for (const [i, p] of percentages.entries()) {
+    const weight = 2 ** -i;
+    sum += weight * p * p;
+    mass += weight;
+  }
+  return mass ? Math.sqrt(sum / mass) : 0;
+}
+
+export function closest(query: Int8Array[], data: Int8Array, deep = true) {
+  return rankMatches(query, data, deep).ids;
 }

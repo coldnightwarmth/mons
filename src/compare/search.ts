@@ -1,5 +1,5 @@
 import { artwork, comparisonFile } from '../sync';
-import { closest, features, frame, side, stride } from './visual';
+import { closeness, rankMatches, features, frame, side, stride } from './visual';
 
 export type Reference = {
   gen: 1 | 2;
@@ -9,9 +9,22 @@ export type Reference = {
   length: number;
   traits: Record<string, string>;
 };
-type Index = { catalog: Reference[]; matches: Record<string, number[]> };
+type Index = {
+  catalog: Reference[];
+  matches: Record<string, number[]>;
+  percentages?: Record<string, number[]>;
+};
 let index: Promise<Index> | undefined;
 let vectors: Promise<Int8Array> | undefined;
+
+export function comparisonIndex() {
+  return (index ??= comparisonFile('index')
+    .then((r) => r.json() as Promise<Index>)
+    .catch((err) => {
+      index = undefined;
+      throw err;
+    }));
+}
 
 async function analyze(key: string, catalogSize: number) {
   vectors ??= comparisonFile('vectors')
@@ -42,29 +55,35 @@ async function analyze(key: string, catalogSize: number) {
   const f = frame(ctx.getImageData(0, 0, side, side).data);
   // Browsers without WASM SIMD can still match silhouette, shading, and color.
   const embedding = await import('./inference').then((m) => m.embed(f.input)).catch(() => undefined);
-  return { ids: closest(features(f, embedding), data, !!embedding), basic: !embedding };
+  const result = rankMatches(features(f, embedding), data, !!embedding);
+  if (!embedding) return { ...result, basic: true };
+  // When two curators analyze a fresh upload, use the first saved result on both devices.
+  const shared = await comparisonFile('scores', { key, ...result })
+    .then((r) => r.json() as Promise<typeof result>)
+    .catch(() => result);
+  return { ...shared, basic: false };
 }
 const pending = new Map<string, ReturnType<typeof analyze>>();
 export async function search(key: string) {
-  index ??= comparisonFile('index')
-    .then((r) => r.json() as Promise<Index>)
-    .catch((err) => {
-      index = undefined;
-      throw err;
-    });
-  const { catalog, matches } = await index;
+  const data = await comparisonIndex();
+  const { catalog, matches } = data;
+  const scores = (data.percentages ??= {});
   let ids = matches[key],
+    percentages = scores[key],
     basic = false;
-  if (!ids) {
+  if (!ids || !percentages) {
     let job = pending.get(key);
     if (!job) {
       job = analyze(key, catalog.length).finally(() => pending.delete(key));
       pending.set(key, job);
     }
-    ({ ids, basic } = await job);
-    if (!basic) matches[key] = ids;
+    ({ ids, percentages, basic } = await job);
+    if (!basic) {
+      matches[key] = ids;
+      scores[key] = percentages;
+    }
   }
-  return { references: ids.map((i) => catalog[i]), basic };
+  return { references: ids.map((i) => catalog[i]), percentages, score: closeness(percentages), basic };
 }
 
 const previews = new Map<number, Promise<Blob>>();

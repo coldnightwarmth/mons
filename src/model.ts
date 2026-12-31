@@ -80,6 +80,7 @@ export const labels = {
   landscape: 'Landscape',
   starred: 'Starred',
   disabled: 'Disabled',
+  closeness: 'Closeness',
   random: 'Random',
   id: 'Mon ID',
   rev: 'Last edited',

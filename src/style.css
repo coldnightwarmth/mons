@@ -442,6 +442,35 @@ hr {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.tile-score {
+  position: absolute;
+  right: 3%;
+  bottom: 3%;
+  padding: 2px 5px;
+  font-size: clamp(0.71rem, 5.6cqi, 0.9rem);
+  background: #fffffff2;
+  border-radius: 5px;
+  line-height: 1.35;
+}
+.grid[data-scored='true'] .name {
+  max-width: calc(100% - 82px);
+}
+@container (max-width: 189px) {
+  .grid[data-scored='true'] .card .name {
+    max-width: calc(100% - 65px);
+    padding-inline: 3px;
+    font-size: 0.78rem;
+  }
+}
+.score-progress {
+  padding-bottom: 12px;
+  font-size: .88rem;
+  color: #63636a;
+}
+.tr .identity .list-score {
+  display: block;
+  color: var(--ink);
+}
 .table,
 .gate > div {
   background: white;

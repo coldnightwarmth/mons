@@ -19,6 +19,10 @@ CREATE TABLE `mons` (
     `landscape` integer NOT NULL DEFAULT 0 CHECK (landscape IN (0,1))
 );
 CREATE UNIQUE INDEX `mons_revision` ON `mons` (`rev`);
+CREATE TABLE comparison_v1 (
+  image TEXT PRIMARY KEY,
+  result TEXT NOT NULL
+);
 CREATE TABLE `notes` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`mon` integer NOT NULL,

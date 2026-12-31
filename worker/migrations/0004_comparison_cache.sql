@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS comparison_v1 (
+  image TEXT PRIMARY KEY,
+  result TEXT NOT NULL
+);

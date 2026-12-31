@@ -6,7 +6,7 @@ import { isMainThread, Worker, workerData } from 'node:worker_threads';
 import { strict as assert } from 'node:assert';
 import sharp from 'sharp';
 import * as ort from 'onnxruntime-web';
-import { features, frame, closest, side, stride, splitFeatures } from '../src/compare/visual.ts';
+import { features, frame, rankMatches, side, stride, splitFeatures } from '../src/compare/visual.ts';
 
 const [root, manifest, thumbs] = process.argv.slice(2);
 const dir = join(root, 'data'),
@@ -70,13 +70,15 @@ if (!isMainThread) {
   assert(vectors.every((v) => v.length === stride));
   const data = new Int8Array(Buffer.concat(vectors.slice(0, refs.length).map((v) => Buffer.from(v.buffer))));
   write(join(out, 'vectors'), data);
-  const matches = {};
+  const matches = {},
+    percentages = {};
   for (const [i, m] of mons.entries()) {
     const vec = vectors[i + refs.length];
     const query = splitFeatures(vec);
-    const result = closest(query, data);
-    assert.equal(new Set(result).size, 6);
-    matches[m.edit || m.source] = result;
+    const { ids, percentages: scores } = rankMatches(query, data);
+    assert.equal(new Set(ids).size, 6);
+    matches[m.edit || m.source] = ids;
+    percentages[m.edit || m.source] = scores;
   }
   let offset = 0;
   const catalog = [],
@@ -93,7 +95,7 @@ if (!isMainThread) {
     offset += image.length;
   }
   write(join(out, 'previews'), Buffer.concat(images));
-  write(join(out, 'index'), JSON.stringify({ catalog, matches }));
+  write(join(out, 'index'), JSON.stringify({ catalog, matches, percentages }));
   write(join(out, 'model'), read(model));
   console.log(
     'Indexed',
