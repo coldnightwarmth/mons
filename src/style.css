@@ -761,6 +761,56 @@ small {
 .wide {
   grid-column: 1/-1;
 }
+.name-ideas {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) 34px;
+  gap: 7px;
+  margin-top: -7px;
+}
+.name-choices {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+.name-choices button {
+  flex: 1 0 min-content;
+  min-width: min-content;
+  min-height: 32px;
+  height: auto;
+  padding: 5px 6px;
+  white-space: normal;
+  text-wrap: balance;
+  line-height: 1.22;
+  font-size: 0.82rem;
+  border: 1.5px solid var(--ink);
+  border-radius: 8px;
+  box-shadow: 1px 1.5px var(--ink);
+}
+.name-choices button[data-picked='true'] {
+  background: var(--yellow);
+}
+.name-ideas .reroll {
+  width: 34px;
+  min-width: 0;
+  height: 34px;
+  padding: 0;
+}
+.name-ideas [role='alert'] {
+  grid-column: 1 / -1;
+  color: #a52125;
+}
+@media (max-width: 670px) {
+  .name-ideas {
+    margin-top: -2px;
+  }
+  .name-choices button {
+    font-size: 0.78rem;
+    padding-inline: 3px;
+  }
+}
 .field {
   font-size: 0.89rem;
   font-weight: 700;

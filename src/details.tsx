@@ -7,6 +7,7 @@ import { edit, flushName, post } from './sync';
 import { Curate, Close, Select, icons, tools, Modal } from './ui';
 import Editor from './editor';
 import Compare from './compare/Compare';
+import NameSuggestions from './name-suggestions';
 
 export default function Details({
   m,
@@ -149,6 +150,7 @@ export default function Details({
               }}
             />
           </label>
+          <NameSuggestions mon={m} />
           {!m.landscape &&
             traitFields.map((f) => (
               <Select

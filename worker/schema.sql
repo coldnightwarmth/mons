@@ -4,6 +4,7 @@ CREATE TABLE `mons` (
 	`file` text DEFAULT '' NOT NULL,
 	`source` text DEFAULT '' NOT NULL,
 	`name` text DEFAULT '' NOT NULL,
+    `suggestions` text DEFAULT '' NOT NULL,
 	`type` text DEFAULT '' NOT NULL,
 	`type2` text DEFAULT '' NOT NULL,
 	`material` text DEFAULT '' NOT NULL,
@@ -19,6 +20,10 @@ CREATE TABLE `mons` (
     `landscape` integer NOT NULL DEFAULT 0 CHECK (landscape IN (0,1))
 );
 CREATE UNIQUE INDEX `mons_revision` ON `mons` (`rev`);
+CREATE TABLE naming_corpus (
+  id INTEGER PRIMARY KEY,
+  names TEXT NOT NULL
+);
 CREATE TABLE comparison_v1 (
   image TEXT PRIMARY KEY,
   result TEXT NOT NULL

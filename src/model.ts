@@ -92,6 +92,7 @@ export type Mon = {
   file: string;
   source: string;
   name: string;
+  suggestions: string;
   type: string;
   type2: string;
   material: string;

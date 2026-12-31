@@ -3,6 +3,23 @@ export function encodeVector(parts: Int8Array[]) {
   return btoa(parts.map((part) => String.fromCharCode(...Uint8Array.from(part))).join(''));
 }
 
+// A compact visual cue for a future upload's first set of names. The 16×16
+// foreground map is already centered and independent of blank margins.
+export function namingHint(parts: Int8Array[]) {
+  const hue = spectrum(parts[4]);
+  const color = hue < 12 ? Math.floor(hue) : hue < 12.36 ? 12 : hue < 12.67 ? 13 : 14;
+  let width = 0,
+    height = 0,
+    mass = 0;
+  for (const [i, value] of parts[2].entries()) {
+    width += value * ((i % 16) - 7.5) ** 2;
+    height += value * (Math.floor(i / 16) - 7.5) ** 2;
+    mass += value;
+  }
+  const shape = height > width * 1.55 ? 1 : width > height * 1.55 ? 2 : width + height > mass * 26 ? 3 : 0;
+  return shape * 15 + color;
+}
+
 // Compare on the same five visual channels as the historical catalog. Use the
 // average of both images' baselines so A versus B always equals B versus A.
 export function rankGallery(query: number, gallery: Map<number, Int8Array[]>, basic = false) {

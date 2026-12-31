@@ -5,6 +5,8 @@
 ## Curating
 
 - Click any Mon to edit its name and traits. Fields autosave independently. Stars and notes are shared. The optional display name for notes is self-reported.
+- Click one of the three suggestions under **Name** to use it. The name saves immediately and you can still type over it. The dice replace all three suggestions for both curators without changing the name. Each set stays with its piece until rerolled, including after artwork edits.
+- The initial collection has image-specific suggestions. For new uploads the first sidebar visit uses the thumbnail's palette and silhouette. Rerolls mix word fragments from Gen 1 and 2 with current Gen 3 names. The generator checks for similar spellings and occasionally adds titles, symbols or numbers.
 - Use **Type 2** and **Material 2** for a second trait in either category. Choose **None** to clear one. The **Type** and **Material** filters match either slot. Use the numbered filters and sort options to target the second slot. List view and Compare show paired values together. The ZIP includes filled second slots as **Type 2** and **Material 2** attributes and as `type2` and `material2` in `properties.mon`.
 - In grid view, toggle **Show names** beside Starred to keep names and type icons visible. On smaller screens, use the tag icon. This preference is saved in your browser and defaults to on for touchscreens. When off, hover over a tile or focus it with the keyboard to reveal the same information. List view always shows names.
 - Both type slots can show [mons.link](https://mons.link/) icons in the lower left, even on unnamed pieces. Angel, Demon, Drainer, Mystic and Spirit use their own icons. Secret Rare uses Super Mana. Other types and landscapes have no icon.
@@ -50,6 +52,8 @@ Use Node 24 and run `npm ci`. Create a local-only `.dev.vars` with `LOCAL=true` 
 For existing galleries, apply missing D1 migrations from `worker/migrations/` once each in order before deploying. The first migration adds piece flags, the second adds the disabled flag, `0003_secondary_traits.sql` adds the optional second type and material, and `0004_comparison_cache.sql` adds the shared comparison cache. Apply `0005_gallery_features.sql` for the private Gen 3 image features and `0006_gallery_sort.sql` for precomputed sort values and Gen 3 matches. Fresh installations already include them in `worker/schema.sql`.
 
 The comparison builder also writes `work/compare/out/sort-cache.sql`. Apply that file to the matching private D1 database after a full rebuild. It updates the per-image sort values and replaces the Gen 3 neighbor list without modifying the artwork, gallery revisions, traits or notes.
+
+Migration `0007_name_suggestions.sql` adds the saved choices and the private naming vocabulary. For a new deployment, store a JSON array of the Gen 1 and 2 names without trailing token numbers in `naming_corpus.names` at `id=1`. Keep the vocabulary and the image-specific choices out of the public build. The generator reads Gen 3 names directly from the current gallery.
 
 Run `npm run build` for a type check and production bundle. GitHub Pages serves `docs/` on main. Commit the rebuilt directory with frontend changes. The Worker deploys separately via `npm run deploy:api`. The live Worker secret is set with `npx wrangler secret put INVITE`. Rotating it revokes the previous shared link. Never set the production credential in a Vite variable.
 

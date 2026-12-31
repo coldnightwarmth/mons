@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers';
 
 import { isTone } from '../src/tone';
 import { traits, otherSlot, type Mon, type Note, type Trait } from '../src/model';
+import { generateNames } from './names';
 
 const reply = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { 'Cache-Control': 'private,no-store' } });
@@ -166,6 +167,25 @@ export async function POST(req: Request) {
     prev: string | number;
   };
   if (!(await exists(id))) return fail('Unknown Mon.', 404);
+  if (key === 'suggestions') {
+    // Read the saved set, never use a client-supplied corpus or replacement list.
+    const mon = await env.DB.prepare('SELECT * FROM mons WHERE id=?').bind(id).first<Mon>();
+    if (!mon || typeof prev !== 'string') return fail('Invalid suggestions request.');
+    if (mon.suggestions !== prev) return reply({ mon });
+    const [reference, current] = await env.DB.batch<{ value: string }>([
+      env.DB.prepare('SELECT names AS value FROM naming_corpus WHERE id=1'),
+      env.DB.prepare("SELECT name AS value FROM mons WHERE name<>''"),
+    ]);
+    const initial = !prev && typeof value === 'number' ? value : undefined;
+    const choices = generateNames(
+      JSON.parse(reference.results[0]?.value ?? '[]'),
+      current.results.map((row) => row.value),
+      prev ? JSON.parse(prev) : [],
+      initial,
+      !!mon.landscape,
+    );
+    return save(id, 'suggestions', JSON.stringify(choices), prev);
+  }
   if (key === 'note' && typeof value === 'string' && value.trim() && value.length <= 2000) {
     const author = ((typeof by === 'string' && by.trim()) || 'Curator').slice(0, 40);
     const note = await env.DB.prepare(
