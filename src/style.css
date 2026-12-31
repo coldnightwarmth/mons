@@ -430,35 +430,48 @@ hr {
 .star:not(:disabled):hover {
   background-color: #fff4c3;
 }
-.name {
+.tile-footer {
   position: absolute;
   left: 6px;
+  right: 3%;
   bottom: 3%;
-  padding: 1px 9px;
-  text-align: center;
-  max-width: calc(100% - 12px);
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.tile-caption {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 1px 4px;
   border-radius: 7px;
   background: #fffffff2;
+}
+.type-icon {
+  width: clamp(22px, 12cqi, 32px);
+  aspect-ratio: 1;
+  flex: none;
+}
+.name {
+  padding-inline: 5px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .tile-score {
-  position: absolute;
-  right: 3%;
-  bottom: 3%;
+  flex: none;
+  margin-left: auto;
   padding: 2px 5px;
   font-size: clamp(0.71rem, 5.6cqi, 0.9rem);
   background: #fffffff2;
   border-radius: 5px;
   line-height: 1.35;
 }
-.grid[data-scored='true'] .name {
-  max-width: calc(100% - 82px);
-}
 @container (max-width: 189px) {
-  .grid[data-scored='true'] .card .name {
-    max-width: calc(100% - 65px);
-    padding-inline: 3px;
+  .tile-caption {
+    padding-inline: 1px;
+  }
+  .name {
+    padding-inline: 2px;
     font-size: 0.78rem;
   }
 }
@@ -1415,14 +1428,14 @@ textarea {
   background: #fffffff2;
   border-radius: 8px;
 }
-.grid[data-show-names='false'] .card:not(:has(:focus-visible)) .name {
+.grid[data-show-names='false'] .card:not(:has(:focus-visible)) .tile-caption {
   opacity: 0;
 }
 @media (hover: hover) and (pointer: fine) {
-  .card :is(.code, .curate, .name) {
+  .card :is(.code, .curate, .tile-caption) {
     transition: opacity 0.13s;
   }
-  .grid[data-show-names='false'] .card:hover .name {
+  .grid[data-show-names='false'] .card:hover .tile-caption {
     opacity: 1;
   }
   .card:not(:hover):not(:has(:focus-visible)) :is(.code, .curate) {
@@ -1438,6 +1451,9 @@ textarea {
   filter: grayscale(1);
   opacity: 0.48;
   mix-blend-mode: multiply;
+}
+.card[data-disabled='true'] .type-icon {
+  opacity: 0.55;
 }
 .card[data-disabled='true'] .name,
 .tr[data-disabled='true'] > button:first-child {

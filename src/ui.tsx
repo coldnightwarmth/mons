@@ -14,7 +14,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { inviteUrl, leave, edit } from './sync';
-import { tag, type Tool, type Mon } from './model';
+import { tag, traitValues, type Tool, type Mon } from './model';
 import { upload } from './media';
 
 export const icons = { Crop, Brush, Liquify: Waves, Adjust: SlidersHorizontal };
@@ -28,6 +28,35 @@ export function Brand() {
     </div>
   );
 }
+const typeIcons = new Map([
+  ['Angel', 'angel'],
+  ['Demon', 'demon'],
+  ['Drainer', 'drainer'],
+  ['Mystic', 'mystic'],
+  ['Spirit', 'spirit'],
+  ['[SECRET RARE]', 'supermana'],
+]);
+
+export function TileCaption({ m }: { m: Mon }) {
+  const types = traitValues(m, 'type').filter((type) => typeIcons.has(type));
+  if (!types.length && !m.name) return null;
+  return (
+    <span className="tile-caption">
+      {types.map((type) => (
+        <img
+          key={type}
+          className="type-icon"
+          src={'./icons/' + typeIcons.get(type) + '.png'}
+          alt={type}
+          title={type}
+          draggable={false}
+        />
+      ))}
+      {m.name && <span className="name">{m.name}</span>}
+    </span>
+  );
+}
+
 export function Curate({ m }: { m: Mon }) {
   const label = (m.disabled ? 'Enable ' : 'Disable ') + tag(m.id);
   return (

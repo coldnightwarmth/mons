@@ -20,7 +20,7 @@ import {
   Layers,
   Shuffle,
 } from 'lucide-react';
-import { Brand, Share, Add, Curate, Select } from './ui';
+import { Brand, Share, Add, Curate, Select, TileCaption } from './ui';
 import { Art } from './media';
 import Details from './details';
 import { formatScore, useGallerySort } from './compare/useGallerySort';
@@ -438,7 +438,7 @@ function Gallery() {
               className={'names-toggle ' + (showNames ? 'lilac' : '')}
               aria-pressed={showNames}
               aria-label="Show names"
-              title="Always show names on gallery tiles"
+              title="Always show names and type icons on gallery tiles"
               onClick={() => {
                 localStorage.setItem('mons-show-names', String(!showNames));
                 setShowNames(!showNames);
@@ -525,12 +525,13 @@ function Gallery() {
             )}
           </div>
         ) : view === 'grid' ? (
-          <div className="grid" data-show-names={showNames} data-scored={byCloseness}>
+          <div className="grid" data-show-names={showNames}>
             {visible.map((m) => (
               <div className="card" data-disabled={!!m.disabled} key={m.id}>
                 <button
                   className="open"
                   aria-label={'Edit ' + (m.name || tag(m.id))}
+                  aria-description={traitValue(m, 'type') || undefined}
                   onClick={() => pick(m.id)}
                 >
                   <Art mon={m} />
@@ -540,12 +541,14 @@ function Gallery() {
                     {!!m.landscape && <Mountain aria-label="Landscape" size={15} />}
                     {hasBackground(m) && <Layers aria-label="Background" size={14} />}
                   </span>
-                  {m.name && <span className="name">{m.name}</span>}
-                  {byCloseness && (
-                    <span className="tile-score mono" title="Closeness to Gen 1 and 2">
-                      {formatScore(gallerySort.score(m))}
-                    </span>
-                  )}
+                  <span className="tile-footer">
+                    <TileCaption m={m} />
+                    {byCloseness && (
+                      <span className="tile-score mono" title="Closeness to Gen 1 and 2">
+                        {formatScore(gallerySort.score(m))}
+                      </span>
+                    )}
+                  </span>
                 </button>
                 <Curate m={m} />
               </div>
