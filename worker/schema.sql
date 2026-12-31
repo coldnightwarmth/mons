@@ -24,6 +24,11 @@ CREATE TABLE naming_corpus (
   id INTEGER PRIMARY KEY,
   names TEXT NOT NULL
 );
+-- Saved image-specific trios. Only the currently visible three go to the gallery.
+CREATE TABLE naming_sets (
+  mon INTEGER PRIMARY KEY REFERENCES mons(id) ON DELETE CASCADE,
+  sets TEXT NOT NULL
+);
 CREATE TABLE comparison_v1 (
   image TEXT PRIMARY KEY,
   result TEXT NOT NULL

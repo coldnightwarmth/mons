@@ -2,7 +2,7 @@ import { env } from 'cloudflare:workers';
 
 import { isTone } from '../src/tone';
 import { traits, otherSlot, type Mon, type Note, type Trait } from '../src/model';
-import { generateNames } from './names';
+import { generateNames, nameSets, nextNames } from './names';
 
 const reply = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { 'Cache-Control': 'private,no-store' } });
@@ -172,18 +172,39 @@ export async function POST(req: Request) {
     const mon = await env.DB.prepare('SELECT * FROM mons WHERE id=?').bind(id).first<Mon>();
     if (!mon || typeof prev !== 'string') return fail('Invalid suggestions request.');
     if (mon.suggestions !== prev) return reply({ mon });
+    const query = () => env.DB.prepare('SELECT sets FROM naming_sets WHERE mon=?').bind(id);
+    const cached = await query().first<string>('sets');
+    const sets: string[][] = cached ? JSON.parse(cached) : [];
+    const next = nextNames(sets, prev);
+    if (next) return save(id, 'suggestions', JSON.stringify(next), prev);
+
     const [reference, current] = await env.DB.batch<{ value: string }>([
       env.DB.prepare('SELECT names AS value FROM naming_corpus WHERE id=1'),
       env.DB.prepare("SELECT name AS value FROM mons WHERE name<>''"),
     ]);
     const initial = !prev && typeof value === 'number' ? value : undefined;
-    const choices = generateNames(
+    const names = generateNames(
       JSON.parse(reference.results[0]?.value ?? '[]'),
       current.results.map((row) => row.value),
-      prev ? JSON.parse(prev) : [],
+      [...sets.flat(), ...(prev ? JSON.parse(prev) : [])],
       initial,
       !!mon.landscape,
+      Math.random,
+      prev ? 1 : 3,
     );
+    let choices = names;
+    if (!prev) {
+      // Simultaneous first views must agree on all nine names, even if the
+      // first viewer disconnects between preparing and displaying the set.
+      const [, stored] = await env.DB.batch<{ sets: string }>([
+        env.DB.prepare('INSERT OR IGNORE INTO naming_sets(mon,sets) VALUES (?,?)').bind(
+          id,
+          JSON.stringify(nameSets(names)),
+        ),
+        query(),
+      ]);
+      choices = JSON.parse(stored.results[0].sets)[0];
+    }
     return save(id, 'suggestions', JSON.stringify(choices), prev);
   }
   if (key === 'note' && typeof value === 'string' && value.trim() && value.length <= 2000) {

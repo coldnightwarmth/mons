@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { foldName, generateNames, tooClose } from '../worker/names.ts';
+import { foldName, generateNames, nameSets, nextNames, tooClose } from '../worker/names.ts';
 import { namingHint } from '../src/compare/gallery.ts';
 
 function seeded() {
   let n = 17;
-  return () => ((n = (n * 16807) % 2147483647) / 2147483647);
+  return () => (n = (n * 16807) % 2147483647) / 2147483647;
 }
 
 test('Name comparisons ignore punctuation, decorations, case and accent changes', () => {
@@ -58,4 +58,41 @@ test('Visual cues distinguish new images by dominant color and silhouette', () =
   const tall = generateNames([], [], [], tallBlue, false, seeded());
   assert.notDeepEqual(wide, tall);
   assert.match(wide[2], / of /);
+});
+
+test('The visible trio advances once per roll and random rolls never restart the sequence', () => {
+  const names = generateNames([], [], [], 43, false, seeded(), 3);
+  const sets = nameSets(names);
+  assert.equal(sets.length, 3);
+  assert.deepEqual(nextNames(sets, ''), names.slice(0, 3));
+  for (const [index, group] of sets.entries()) {
+    const prev = JSON.stringify(group);
+    assert.equal(group.length, 3);
+    assert.deepEqual(nextNames(sets, prev), sets[index + 1]);
+    assert.equal(nextNames(sets, JSON.stringify([...group].reverse())), undefined);
+  }
+  assert.equal(nextNames(sets, JSON.stringify(['Other', 'Random', 'Names'])), undefined);
+  assert.equal(nextNames([], ''), undefined);
+  assert.throws(() => nameSets(names.slice(1)));
+});
+
+test('All 60 thumbnail hints support three distinct trios and a later free roll', () => {
+  const random = seeded();
+  const corpus = ['Winklet', 'Circlet', 'Clawberry', 'Saffron'];
+  const current = ['Violet', 'Echo', 'Glacier Kid'];
+  for (const landscape of [false, true]) {
+    for (let hint = 0; hint < 60; hint++) {
+      const nine = generateNames(corpus, current, [], hint, landscape, random, 3);
+      const later = generateNames(corpus, current, nine, undefined, landscape, random);
+      const seen = [...corpus, ...current].map(foldName);
+      assert.equal(nine.length, 9);
+      assert.equal(later.length, 3);
+      for (const name of [...nine, ...later]) {
+        const folded = foldName(name);
+        assert(!seen.some((n) => tooClose(folded, n)), name);
+        seen.push(folded);
+      }
+      if (landscape) for (const group of nameSets(nine)) assert.match(group[2], / of /);
+    }
+  }
 });
