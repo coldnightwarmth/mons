@@ -128,6 +128,79 @@ export function traitOptions(m: Mon, key: Trait) {
   return other ? traits[key].filter((v) => v !== m[other] || v === m[key]) : traits[key];
 }
 
+export const countedFields = ['type', 'material', 'type2', 'material2'] as const;
+export type CountedField = (typeof countedFields)[number];
+export function isCounted(field: string): field is CountedField {
+  return countedFields.some((key) => key === field);
+}
+export type Counts = { assigned: number; unassigned: number; values: Map<string, number> };
+export function traitCounts(source?: Record<CountedField, Counts>) {
+  const copy = (key: CountedField): Counts => ({
+    assigned: source?.[key].assigned ?? 0,
+    unassigned: source?.[key].unassigned ?? 0,
+    values: new Map(source?.[key].values),
+  });
+  return {
+    type: copy('type'),
+    material: copy('material'),
+    type2: copy('type2'),
+    material2: copy('material2'),
+  };
+}
+export type TraitCounts = ReturnType<typeof traitCounts>;
+
+function tally(counts: TraitCounts, m: Mon, field: CountedField, delta: number) {
+  const bucket = counts[field];
+  const values = traitValues(m, field);
+  if (values.length) bucket.assigned += delta;
+  else bucket.unassigned += delta;
+  for (const value of new Set(values)) {
+    const next = (bucket.values.get(value) ?? 0) + delta;
+    if (next) bucket.values.set(value, next);
+    else bucket.values.delete(value);
+  }
+}
+
+// Update just the changed Mon on sync or optimistic edits. Replayed revisions
+// and edits unrelated to these counts have no effect.
+export function updateTraitCounts(counts: TraitCounts, before: Mon | undefined, after: Mon) {
+  const was = before && !before.landscape && !before.disabled;
+  const now = !after.landscape && !after.disabled;
+  if (was === now && before && countedFields.every((key) => before[key] === after[key])) return;
+  for (const key of countedFields) {
+    if (was) tally(counts, before, key, -1);
+    if (now) tally(counts, after, key, 1);
+  }
+}
+
+// A filter shows the result of picking each alternative while holding the
+// other filters fixed. Sort counts describe only the current results.
+export function filterTraits(
+  candidates: Mon[],
+  filters: Record<CountedField, string>,
+  disabledOnly: boolean,
+  allCounts?: TraitCounts,
+) {
+  const active = countedFields.filter((field) => filters[field]);
+  if (!active.length && allCounts)
+    return { matching: candidates, filterCounts: allCounts, sortCounts: allCounts };
+  const filterCounts = traitCounts();
+  const sortCounts = traitCounts();
+  const matching = candidates.filter((m) => {
+    const misses = active.filter((field) => !matchesTrait(m, field, filters[field]));
+    if (!m.landscape && !!m.disabled === disabledOnly) {
+      if (!misses.length) {
+        for (const field of countedFields) {
+          tally(filterCounts, m, field, 1);
+          tally(sortCounts, m, field, 1);
+        }
+      } else if (misses.length === 1) tally(filterCounts, m, misses[0], 1);
+    }
+    return !misses.length;
+  });
+  return { matching, filterCounts, sortCounts };
+}
+
 export type Note = { id: number; mon: number; created: number; author: string; body: string };
 export type Box = {
   x: number;

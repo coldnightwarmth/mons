@@ -309,7 +309,7 @@ header {
 }
 .sorts {
   left: 0;
-  width: 207px;
+  width: min(234px, 66vw);
   padding: 9px;
 }
 .sorts h3 {
@@ -847,6 +847,30 @@ select {
   cursor: pointer;
   padding-right: 32px;
   text-overflow: ellipsis;
+}
+/* Native menus keep the full option label. In the closed field let the
+   label wrap independently so the live count always fits beside it. */
+.selected-trait {
+  position: absolute;
+  inset: 2px 28px 2px 7px;
+  background: white;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  padding-left: 5px;
+  pointer-events: none;
+  font-size: 0.92rem;
+  font-weight: 500;
+  line-height: 1.05;
+}
+.selected-trait > :first-child {
+  overflow-wrap: anywhere;
+}
+.selected-trait > :last-child {
+  color: #5d5966;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
 }
 .select svg {
   position: absolute;
@@ -1570,5 +1594,105 @@ textarea {
   }
   .drawer .bar .row {
     gap: 1px;
+  }
+}
+
+/* Assigned counts open a per-value breakdown without changing the sort. */
+.sorts.has-counts {
+  display: grid;
+  grid-template-columns: 214px 1fr;
+  width: 428px;
+}
+.sorts h3,
+.sort-choice,
+.trait-breakdown dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.sorts h3 span,
+.trait-breakdown small {
+  font-size: 0.75rem;
+  font-weight: 550;
+}
+.sort-choice > button:first-child {
+  flex: 1;
+}
+.sort-choice .sort-count {
+  width: 64px;
+  justify-content: flex-end;
+  gap: 5px;
+  padding: 0 5px;
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+  color: #57545e;
+}
+.sort-count[aria-expanded='true'] {
+  background: #efefef;
+  color: var(--ink);
+}
+.trait-breakdown {
+  border-left: 1px solid #ddd;
+  margin-left: 8px;
+  padding: 0 9px 0 16px;
+}
+.trait-breakdown h3 {
+  padding: 8px 0 0;
+  color: var(--ink);
+  font-size: 0.93rem;
+}
+.trait-breakdown dl {
+  margin: 9px 0 0;
+  font-size: 0.83rem;
+}
+.trait-breakdown dl > div {
+  padding-block: 5px;
+  gap: 4px;
+}
+.trait-breakdown dl > div:last-child {
+  margin-top: 6px;
+  border-top: 1px solid #ddd;
+}
+.trait-breakdown dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 670px) {
+  .selected-trait {
+    padding-left: 1px;
+    font-size: 0.82rem;
+  }
+  .selected-trait > :last-child {
+    font-size: 0.74rem;
+  }
+  .sort:has(.has-counts) {
+    position: static;
+  }
+  .sorts.has-counts {
+    top: 50px;
+    right: 0;
+    width: min(100%, 410px);
+    grid-template-columns: 1.15fr 1fr;
+    padding: 6px;
+  }
+  .sorts.has-counts button,
+  .sorts.has-counts h3 {
+    padding-inline: 5px;
+    gap: 3px;
+  }
+  .sorts.has-counts .sort-count {
+    width: 49px;
+    padding: 0 3px;
+  }
+  .trait-breakdown {
+    padding: 0 4px 0 9px;
+    margin-left: 3px;
+  }
+  .trait-breakdown dl {
+    font-size: 0.78rem;
+  }
+  .sorts.has-counts .trait-breakdown h3 {
+    padding-inline: 0;
   }
 }

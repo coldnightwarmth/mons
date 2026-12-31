@@ -1,6 +1,17 @@
 import { useState, useEffect, useRef } from 'react';
 import { ChevronLeft, ChevronRight, MessageSquare, Columns2, Download, RotateCcw, Check } from 'lucide-react';
-import { fileKey, labels, tag, traitOptions, traitFields, type Mon, type Note, type Tool } from './model';
+import {
+  fileKey,
+  labels,
+  tag,
+  isCounted,
+  traitOptions,
+  traitFields,
+  type Mon,
+  type TraitCounts,
+  type Note,
+  type Tool,
+} from './model';
 import { prepareEditor } from './editor-images';
 import { Art, download } from './media';
 import { edit, flushName, post } from './sync';
@@ -12,6 +23,7 @@ import NameSuggestions from './name-suggestions';
 export default function Details({
   m,
   gallery,
+  counts,
   openMon,
   notes,
   close,
@@ -21,6 +33,7 @@ export default function Details({
 }: {
   m: Mon;
   gallery: Map<number, Mon>;
+  counts: TraitCounts;
   openMon: (id: number) => void;
   notes: Note[];
   close: () => void;
@@ -32,6 +45,13 @@ export default function Details({
   const view = useRef<HTMLButtonElement>(null);
   const [editor, start] = useState<{ mon: Mon; tool: Tool; preview?: string } | null>(null);
   const fullKey = fileKey(m);
+  // While assigning either slot, show the collection-wide frequency of the value.
+  const editorCounts = {
+    type: counts.type,
+    type2: counts.type,
+    material: counts.material,
+    material2: counts.material,
+  };
   useEffect(() => {
     if (!editor) prepareEditor(fullKey);
   }, [fullKey, editor]);
@@ -155,6 +175,10 @@ export default function Details({
             traitFields.map((f) => (
               <Select
                 key={f}
+                counts={isCounted(f) ? editorCounts[f] : undefined}
+                scope={
+                  isCounted(f) ? 'Enabled Mons in the whole collection, counting either slot' : undefined
+                }
                 title={labels[f]}
                 value={m[f] || ''}
                 options={traitOptions(m, f)}

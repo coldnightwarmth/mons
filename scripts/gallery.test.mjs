@@ -8,6 +8,9 @@ import {
   traitValue,
   traitOptions,
   matchesTrait,
+  filterTraits,
+  traitCounts,
+  updateTraitCounts,
 } from '../src/model.ts';
 import { uniformCrop } from '../src/painting.ts';
 
@@ -72,4 +75,91 @@ test('Optional slots use the same choices, exclude duplicates and match both gen
     assert(!matchesTrait(landscape, key, '-'));
     assert(!matchesTrait(landscape, key, 'Angel'));
   }
+});
+
+const emptyTraits = { type: '', type2: '', material: '', material2: '' };
+const first = {
+  ...emptyTraits,
+  type: 'Demon',
+  type2: 'Angel',
+  material: 'Bone',
+  material2: 'Gem',
+  disabled: 0,
+  landscape: 0,
+};
+
+test('Live totals apply a change once, even across an optimistic update and sync replay', () => {
+  const saved = traitCounts();
+  updateTraitCounts(saved, undefined, first);
+  const copy = traitCounts(saved);
+  const edited = { ...first, type: 'Mystic', material2: 'Ice' };
+  updateTraitCounts(copy, first, edited);
+  assert.equal(copy.type.values.get('Mystic'), 1);
+  assert.equal(copy.type.values.has('Demon'), false);
+  assert.equal(copy.type.values.get('Angel'), 1);
+  assert.equal(copy.type.assigned, 1);
+  assert.equal(copy.type2.values.has('Mystic'), false);
+  assert.equal(copy.material.values.get('Ice'), 1);
+  assert.equal(copy.material2.values.has('Gem'), false);
+  assert.equal(saved.material2.values.get('Gem'), 1);
+  updateTraitCounts(saved, first, edited);
+  updateTraitCounts(saved, edited, { ...edited, rev: 10 });
+  assert.deepEqual(saved, copy);
+  for (const flag of ['disabled', 'landscape']) {
+    const excluded = { ...edited, [flag]: 1 };
+    updateTraitCounts(saved, edited, excluded);
+    assert.deepEqual(saved, traitCounts());
+    updateTraitCounts(saved, excluded, edited);
+    assert.deepEqual(saved, copy);
+  }
+  const swapping = { ...edited, type2: edited.type };
+  updateTraitCounts(saved, edited, swapping);
+  assert.equal(saved.type.values.get('Mystic'), 1);
+  updateTraitCounts(saved, swapping, { ...swapping, type: '', material2: '' });
+  assert.equal(saved.type.assigned, 1);
+  assert.equal(saved.material2.unassigned, 1);
+});
+
+test('Dropdown alternatives honor other filters, while sort counts reflect actual matches', () => {
+  const second = { ...first, type: 'Demon', type2: '', material: 'Ice', material2: '' };
+  const third = { ...second, type: 'Mystic' };
+  const bombed = { ...first, disabled: 1 };
+  const landscape = { ...first, landscape: 1 };
+  const rows = [first, second, third, bombed, landscape];
+  const { matching, filterCounts, sortCounts } = filterTraits(
+    rows,
+    { ...emptyTraits, type: 'Demon', material: 'Ice' },
+    false,
+  );
+  assert.deepEqual(matching, [second]);
+  assert.deepEqual(
+    [...filterCounts.type.values],
+    [
+      ['Demon', 1],
+      ['Mystic', 1],
+    ],
+  );
+  assert.deepEqual(
+    [...filterCounts.material.values],
+    [
+      ['Bone', 1],
+      ['Gem', 1],
+      ['Ice', 1],
+    ],
+  );
+  assert.equal(filterCounts.type2.unassigned, 1);
+  assert.deepEqual([...sortCounts.material.values], [['Ice', 1]]);
+  assert.equal(sortCounts.type.assigned, 1);
+  const all = traitCounts();
+  for (const row of rows) updateTraitCounts(all, undefined, row);
+  const full = filterTraits(rows, emptyTraits, false, all);
+  assert.equal(full.sortCounts, all);
+  assert.equal(full.filterCounts, all);
+  assert.equal(full.sortCounts.type.assigned, 3);
+  assert.equal(full.sortCounts.type2.unassigned, 2);
+  assert.equal(full.sortCounts.type2.values.get('Angel'), 1);
+  assert.deepEqual(full.matching, rows);
+  const disabled = filterTraits([bombed], emptyTraits, true);
+  assert.equal(disabled.filterCounts.type2.assigned, 1);
+  assert.equal(disabled.sortCounts.material.values.get('Gem'), 1);
 });

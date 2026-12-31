@@ -1,11 +1,12 @@
 import { createRoot } from 'react-dom/client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   Search,
   Star,
   Tag,
   SlidersHorizontal,
   ChevronDown,
+  ChevronRight,
   ArrowDownWideNarrow,
   ArrowUpNarrowWide,
   LayoutGrid,
@@ -33,8 +34,11 @@ import {
   tag,
   traitValue,
   matchesTrait,
+  isCounted,
+  filterTraits,
   hasBackground,
   type Trait,
+  type CountedField,
   type Mon,
 } from './model';
 import { hasInvite, inviteKey, useGallery } from './sync';
@@ -99,12 +103,13 @@ function Locked({ invalid = false }) {
 }
 
 function Gallery() {
-  const { list, state, status, conflict, notes } = useGallery();
+  const { list, counts, state, status, conflict, notes } = useGallery();
   const [query, search] = useState(''),
     [filters, filter] = useState(defaults),
     [stars, star] = useState(false);
   const [sort, order] = useState<Sort>('id'),
     [desc, reverse] = useState(false);
+  const [breakdown, showBreakdown] = useState<CountedField>();
   const byCloseness = sort === 'closeness';
   const gallerySort = useGallerySort(list, byCloseness || sort === 'color' ? sort : undefined);
   const [ranks, shuffle] = useState(new Map<number, number>());
@@ -132,22 +137,22 @@ function Gallery() {
       };
     }
   }, [open]);
-  if (state === 'denied') return <Locked invalid />;
   const entries = Object.entries(filters).filter(([, v]) => v);
   const q = query.trim().toLowerCase();
-  const all = Array.from(list.values());
-  const bodies = new Map<number, string[]>();
-  const frequencies = new Map<string, number>();
-  for (const n of notes) {
-    if (!bodies.has(n.mon)) bodies.set(n.mon, []);
-    bodies.get(n.mon)!.push(n.body);
-    frequencies.set(n.body, (frequencies.get(n.body) || 0) + 1);
-  }
-  const noteOptions = [...frequencies.keys()].sort(
-    (a, b) => frequencies.get(b)! - frequencies.get(a)! || a.localeCompare(b),
-  );
-  const visible = all
-    .filter(
+  const disabledOnly = filters.status === 'Disabled';
+  const { all, matching, filterCounts, sortCounts, noteOptions } = useMemo(() => {
+    const all = Array.from(list.values());
+    const bodies = new Map<number, string[]>();
+    const frequencies = new Map<string, number>();
+    for (const n of notes) {
+      if (!bodies.has(n.mon)) bodies.set(n.mon, []);
+      bodies.get(n.mon)!.push(n.body);
+      frequencies.set(n.body, (frequencies.get(n.body) || 0) + 1);
+    }
+    const noteOptions = [...frequencies.keys()].sort(
+      (a, b) => frequencies.get(b)! - frequencies.get(a)! || a.localeCompare(b),
+    );
+    const candidates = all.filter(
       (m) =>
         (!stars || m.starred) &&
         (!q ||
@@ -164,36 +169,40 @@ function Gallery() {
         (!filters.status || (filters.status === 'Disabled') === !!m.disabled) &&
         (!filters.kind || (filters.kind === 'Landscape') === !!m.landscape) &&
         (!filters.background || (!m.landscape && (filters.background === 'True') === hasBackground(m))) &&
-        traitFields.every((f) => matchesTrait(m, f, filters[f])) &&
+        matchesTrait(m, 'personality', filters.personality) &&
+        matchesTrait(m, 'brilliance', filters.brilliance) &&
         (!filters.name || (filters.name === 'Named') === !!m.name.trim()) &&
         (!filters.image || (filters.image === 'Edited') === !!m.edit),
-    )
-    .sort((a, b) => {
-      if (sort === 'random') return (ranks.get(a.id) ?? 1) - (ranks.get(b.id) ?? 1) || a.id - b.id;
-      if (sort === 'closeness' || sort === 'color') {
-        const left = gallerySort.score(a),
-          right = gallerySort.score(b);
-        if (left === undefined || right === undefined)
-          return left === right ? a.id - b.id : left === undefined ? 1 : -1;
-        return (desc ? right - left : left - right) || a.id - b.id;
-      }
-      const x = sort in traits ? traitValue(a, sort as Trait) : a[sort],
-        y = sort in traits ? traitValue(b, sort as Trait) : b[sort];
-      if (!x !== !y) return !x ? 1 : -1;
-      const d =
-        typeof x === 'number'
-          ? x - Number(y)
-          : sort === 'brilliance'
-            ? traits.brilliance.indexOf(x) - traits.brilliance.indexOf(String(y))
-            : x.localeCompare(String(y), undefined, { numeric: true });
-      return (desc ? -d : d) || a.id - b.id;
-    });
+    );
+    const totals = !disabledOnly && candidates.length === all.length ? counts : undefined;
+    return { all, noteOptions, ...filterTraits(candidates, filters, disabledOnly, totals) };
+  }, [list, counts, notes, stars, q, filters, disabledOnly]);
+  if (state === 'denied') return <Locked invalid />;
+  const visible = [...matching].sort((a, b) => {
+    if (sort === 'random') return (ranks.get(a.id) ?? 1) - (ranks.get(b.id) ?? 1) || a.id - b.id;
+    if (sort === 'closeness' || sort === 'color') {
+      const left = gallerySort.score(a),
+        right = gallerySort.score(b);
+      if (left === undefined || right === undefined)
+        return left === right ? a.id - b.id : left === undefined ? 1 : -1;
+      return (desc ? right - left : left - right) || a.id - b.id;
+    }
+    const x = sort in traits ? traitValue(a, sort as Trait) : a[sort],
+      y = sort in traits ? traitValue(b, sort as Trait) : b[sort];
+    if (!x !== !y) return !x ? 1 : -1;
+    const d =
+      typeof x === 'number'
+        ? x - Number(y)
+        : sort === 'brilliance'
+          ? traits.brilliance.indexOf(x) - traits.brilliance.indexOf(String(y))
+          : x.localeCompare(String(y), undefined, { numeric: true });
+    return (desc ? -d : d) || a.id - b.id;
+  });
   // Keep disabled pieces in the grid and sidebar navigation, but out of the total.
   const disabledCount = visible.filter((m) => m.disabled).length;
   const enabledCount = visible.length - disabledCount;
   const enabledLabel = enabledCount + (enabledCount === 1 ? ' mon' : ' mons');
   const disabledLabel = disabledCount + ' disabled';
-  const disabledOnly = filters.status === 'Disabled';
   const idx = visible.findIndex((m) => m.id === selected),
     active = selected ? list.get(selected) : undefined;
   const reset = () => {
@@ -201,7 +210,10 @@ function Gallery() {
     star(false);
     search('');
   };
-  const toggle = (v: string) => popup(v === open ? '' : v);
+  const toggle = (v: string) => {
+    if (v === 'sort') showBreakdown(isCounted(sort) ? sort : undefined);
+    popup(v === open ? '' : v);
+  };
   const choose = (v: string) => {
     localStorage.setItem('mons-view', v);
     changeView(v);
@@ -282,36 +294,72 @@ function Gallery() {
                 <ChevronDown size={16} />
               </button>
               {open === 'sort' && (
-                <section className="popup sorts">
-                  <h3>Sort by</h3>
-                  {options.map((s) => (
-                    <button
-                      key={s}
-                      onClick={() => {
-                        if (s === 'random') shuffle(new Map(all.map((m) => [m.id, Math.random()])));
-                        order(s);
-                        reverse(s === 'rev' || s === 'closeness');
-                        popup('');
-                      }}
-                    >
-                      {labels[s]}
-                      {sort === s && (s === 'random' ? <Shuffle size={16} /> : <Check size={16} />)}
-                    </button>
-                  ))}
-                  {sort !== 'random' && <hr />}
-                  {sort !== 'random' &&
-                    ['Ascending', 'Descending'].map((v, i) => (
-                      <button
-                        key={v}
-                        onClick={() => {
-                          reverse(!!i);
-                          popup('');
-                        }}
-                      >
-                        {v}
-                        {desc === !!i && <Check size={16} />}
-                      </button>
+                <section className={'popup sorts' + (breakdown ? ' has-counts' : '')}>
+                  <div>
+                    <h3>
+                      Sort by <span>Assigned</span>
+                    </h3>
+                    {options.map((s) => (
+                      <div key={s} className="sort-choice">
+                        <button
+                          onClick={() => {
+                            if (s === 'random') shuffle(new Map(all.map((m) => [m.id, Math.random()])));
+                            order(s);
+                            reverse(s === 'rev' || s === 'closeness');
+                            popup('');
+                          }}
+                        >
+                          {labels[s]}
+                          {sort === s && (s === 'random' ? <Shuffle size={16} /> : <Check size={16} />)}
+                        </button>
+                        {isCounted(s) && (
+                          <button
+                            className="sort-count"
+                            aria-expanded={breakdown === s}
+                            aria-label={labels[s] + ' counts'}
+                            aria-description={sortCounts[s].assigned + ' assigned'}
+                            title={'Show counts by ' + labels[s]}
+                            onClick={() => showBreakdown(breakdown === s ? undefined : s)}
+                          >
+                            {sortCounts[s].assigned}
+                            <ChevronRight size={14} />
+                          </button>
+                        )}
+                      </div>
                     ))}
+                    {sort !== 'random' && <hr />}
+                    {sort !== 'random' &&
+                      ['Ascending', 'Descending'].map((v, i) => (
+                        <button
+                          key={v}
+                          onClick={() => {
+                            reverse(!!i);
+                            popup('');
+                          }}
+                        >
+                          {v}
+                          {desc === !!i && <Check size={16} />}
+                        </button>
+                      ))}
+                  </div>
+                  {breakdown && (
+                    <div className="trait-breakdown">
+                      <h3>{labels[breakdown]}</h3>
+                      <small>{disabledOnly ? 'Disabled' : 'Enabled'} Mons</small>
+                      <dl>
+                        {traits[breakdown].map((v) => (
+                          <div key={v}>
+                            <dt>{v}</dt>
+                            <dd>{sortCounts[breakdown].values.get(v) ?? 0}</dd>
+                          </div>
+                        ))}
+                        <div>
+                          <dt>Unassigned</dt>
+                          <dd>{sortCounts[breakdown].unassigned}</dd>
+                        </div>
+                      </dl>
+                    </div>
+                  )}
                 </section>
               )}
             </div>
@@ -397,6 +445,12 @@ function Gallery() {
                           prompt="All"
                           empty="Unassigned"
                           options={traits[f]}
+                          counts={isCounted(f) ? filterCounts[f] : undefined}
+                          scope={
+                            isCounted(f)
+                              ? (disabledOnly ? 'Disabled' : 'Enabled') + ' Mons matching other filters'
+                              : undefined
+                          }
                           onChange={(v) => filter({ ...filters, [f]: v })}
                         />
                       ))}
@@ -601,6 +655,7 @@ function Gallery() {
           key={active.id}
           m={active}
           gallery={list}
+          counts={counts}
           openMon={pick}
           conflict={issue}
           notes={notes.filter((n) => n.mon === active.id)}

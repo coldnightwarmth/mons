@@ -14,7 +14,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { inviteUrl, leave, edit } from './sync';
-import { tag, traitValues, type Tool, type Mon } from './model';
+import { tag, traitValues, type Counts, type Tool, type Mon } from './model';
 import { upload } from './media';
 
 export const icons = { Crop, Brush, Liquify: Waves, Adjust: SlidersHorizontal };
@@ -95,6 +95,8 @@ export function Select({
   prompt,
   onChange,
   empty,
+  counts,
+  scope,
 }: {
   title: string;
   value: string;
@@ -102,22 +104,34 @@ export function Select({
   prompt: string;
   onChange: (v: string) => void;
   empty?: string;
+  counts?: Counts;
+  scope?: string;
 }) {
+  const count = (v: string) => (v === '-' ? counts?.unassigned : counts?.values.get(v)) ?? 0;
   return (
     <label className="field">
       {title}
       <span className="select">
         <select
           value={value}
+          title={scope}
           className={value ? '' : 'placeholder'}
           onChange={(e) => onChange(e.target.value)}
         >
           <option value="">{prompt}</option>
-          {empty && <option value="-">{empty}</option>}
+          {empty && <option value="-">{counts ? empty + ' (' + counts.unassigned + ')' : empty}</option>}
           {options.map((v) => (
-            <option key={v}>{v}</option>
+            <option key={v} value={v}>
+              {counts ? v + ' (' + count(v) + ')' : v}
+            </option>
           ))}
         </select>
+        {counts && value && (
+          <span className="selected-trait" aria-hidden="true">
+            <span>{value === '-' ? empty : value}</span>
+            <span>({count(value)})</span>
+          </span>
+        )}
         <ChevronDown size={17} />
       </span>
     </label>

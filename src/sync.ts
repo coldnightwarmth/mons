@@ -1,5 +1,14 @@
-import { useEffect, useState, useReducer } from 'react';
-import { type Mon, type Note, type Field, fileKey, tag, labels } from './model';
+import { useEffect, useState, useReducer, useMemo } from 'react';
+import {
+  type Mon,
+  type Note,
+  type Field,
+  fileKey,
+  tag,
+  labels,
+  traitCounts,
+  updateTraitCounts,
+} from './model';
 
 const server = import.meta.env.DEV
   ? 'http://127.0.0.1:8787'
@@ -69,6 +78,7 @@ type Pending = {
   problem?: string;
 };
 const mons = new Map<number, Mon>();
+const savedCounts = traitCounts();
 const notes = new Map<number, Note>();
 const pending = new Map<string, Pending>();
 let changed = () => {};
@@ -83,6 +93,7 @@ function merge(m?: Mon) {
     m.color ??= prev.color;
     m.closeness ??= prev.closeness;
   }
+  updateTraitCounts(savedCounts, prev, m);
   mons.set(m.id, m);
 }
 export async function post(data: FormData | object) {
@@ -147,7 +158,7 @@ export function flushName(m: Mon) {
   void flush(m.id + ':name');
 }
 export function useGallery() {
-  const [, render] = useReducer((n) => n + 1, 0);
+  const [revision, render] = useReducer((n) => n + 1, 0);
   const [state, set] = useState<'loading' | 'denied' | 'connected' | 'offline'>('loading');
   const [live, setLive] = useState(false);
   useEffect(() => {
@@ -245,11 +256,22 @@ export function useGallery() {
       document.removeEventListener('visibilitychange', resume);
     };
   }, []);
-  const list = new Map(mons);
+  // A popup opening is not a data change. Keep the snapshot and its counts
+  // stable until sync or an edit invalidates them.
+  const { list, counts, sortedNotes } = useMemo(() => {
+    const list = new Map(mons);
+    const counts = traitCounts(savedCounts);
+    for (const p of pending.values()) {
+      const before = list.get(p.id)!;
+      const after = { ...before, [p.field]: p.value };
+      updateTraitCounts(counts, before, after);
+      list.set(p.id, after);
+    }
+    const sortedNotes = [...notes.values()].sort((a, b) => b.id - a.id);
+    return { list, counts, sortedNotes };
+  }, [revision]);
   let conflict;
   for (const [k, p] of pending) {
-    const m = list.get(p.id)!;
-    list.set(p.id, { ...m, [p.field]: p.value });
     if (p.problem && !conflict)
       conflict = {
         text: tag(p.id) + ' · ' + labels[p.field] + ' — ' + p.problem,
@@ -275,7 +297,7 @@ export function useGallery() {
           : live
             ? 'Synced'
             : 'Connecting';
-  return { list, notes: [...notes.values()].sort((a, b) => b.id - a.id), state, status, conflict };
+  return { list, counts, notes: sortedNotes, state, status, conflict };
 }
 
 export async function comparisonFile(path: string, data?: object) {
